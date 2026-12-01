@@ -32,6 +32,8 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
   const [draft, setDraft] = useState(String(minutes));
   const [invalid, setInvalid] = useState(false);
   const edited = useRef(false);
+  const saved = useRef(minutes);
+  saved.current = minutes;
 
   // a value changed elsewhere (Pearl's chat) shows unless the user is typing over it
   useEffect(() => {
@@ -39,6 +41,7 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
   }, [minutes]);
 
   const commit = () => {
+    if (!edited.current) return;
     edited.current = false;
     const parsed = parseMinutes(draft);
     if (parsed === null) {
@@ -52,7 +55,7 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
     mutate(
       { minutes_per_run: parsed },
       // the saved value stays what the server last returned
-      { onError: () => setDraft(String(minutes)) },
+      { onError: () => setDraft(String(saved.current)) },
     );
   };
 

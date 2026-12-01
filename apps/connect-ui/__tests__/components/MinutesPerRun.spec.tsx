@@ -72,6 +72,11 @@ describe('MinutesPerRun', () => {
 
     await waitFor(() => expect(patchCalls()).toHaveLength(1));
     expect(JSON.parse(patchCalls()[0][1].body)).toEqual({ minutes_per_run: 45 });
+
+    // the blur that follows Enter saves nothing more
+    fireEvent.blur(field());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(patchCalls()).toHaveLength(1);
   });
 
   it('saves 0', async () => {
@@ -137,6 +142,39 @@ describe('MinutesPerRun', () => {
 
     await waitFor(() => expect(screen.getByText('Failed to update settings.')).toBeInTheDocument());
     expect(field()).toHaveValue('15');
+  });
+
+  it("clears a failed save's error once the user types again", async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: () => Promise.resolve({}),
+    });
+    renderComponent();
+
+    enter('30');
+    await waitFor(() => expect(screen.getByText('Failed to update settings.')).toBeInTheDocument());
+    fireEvent.change(field(), { target: { value: '2' } });
+
+    expect(screen.queryByText('Failed to update settings.')).not.toBeInTheDocument();
+  });
+
+  it('rolls a failed save back to the latest saved value and does not resend it', async () => {
+    let fail: (value: unknown) => void = () => undefined;
+    (global.fetch as jest.Mock).mockReturnValue(new Promise((resolve) => (fail = resolve)));
+    const { rerenderWith } = renderComponent();
+
+    enter('20');
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    rerenderWith(30);
+    fail({ ok: false, status: 500, json: () => Promise.resolve({}) });
+    await waitFor(() => expect(screen.getByText('Failed to update settings.')).toBeInTheDocument());
+
+    expect(field()).toHaveValue('30');
+    fireEvent.focus(field());
+    fireEvent.blur(field());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(patchCalls()).toHaveLength(1);
   });
 
   it('shows a value changed elsewhere on the next settings read', () => {

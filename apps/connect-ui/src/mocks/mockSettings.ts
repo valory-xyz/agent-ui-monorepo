@@ -1,3 +1,4 @@
+import { UPDATE_FAILED } from '../constants/messages';
 import {
   ConnectSettings,
   HarnessOption,
@@ -62,8 +63,7 @@ export const applyMockSettingsPatch = (patch: SettingsPatch): ConnectSettings =>
   if (patch.protected?.mode) mockSettingsState.protected.mode = patch.protected.mode;
   if (patch.minutes_per_run !== undefined) {
     // as the server, which answers 422 to anything else
-    if (parseMinutes(String(patch.minutes_per_run)) === null)
-      throw new Error('Failed to update settings.');
+    if (parseMinutes(String(patch.minutes_per_run)) === null) throw new Error(UPDATE_FAILED);
     mockSettingsState.minutes_per_run = patch.minutes_per_run;
   }
   return getMockSettings();

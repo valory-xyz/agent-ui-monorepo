@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { GetStarted } from '../../src/components/GetStarted/GetStarted';
+import { NewSession } from '../../src/components/NewSession/NewSession';
 
 const renderComponent = (harness = 'claude_code_desktop') => {
   const queryClient = new QueryClient({
@@ -9,12 +9,12 @@ const renderComponent = (harness = 'claude_code_desktop') => {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <GetStarted harness={harness} />
+      <NewSession harness={harness} />
     </QueryClientProvider>,
   );
 };
 
-describe('GetStarted', () => {
+describe('NewSession', () => {
   beforeEach(() => {
     global.fetch = jest.fn();
   });

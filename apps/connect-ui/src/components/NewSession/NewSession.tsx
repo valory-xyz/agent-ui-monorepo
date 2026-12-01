@@ -21,12 +21,11 @@ const sessionDescription = (harness: string) => {
     : 'Open your coding tool with your Connect agent ready to work.';
 };
 
-type GetStartedProps = {
-  /** A newer Connect may report an id this build cannot name. */
+type NewSessionProps = {
   harness: string;
 };
 
-export const GetStarted = ({ harness }: GetStartedProps) => {
+export const NewSession = ({ harness }: NewSessionProps) => {
   const { mutate, isPending, error, reset } = useNewSession();
 
   return (

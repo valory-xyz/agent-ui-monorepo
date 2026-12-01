@@ -4,8 +4,8 @@ import { App as AntdApp, Flex, Spin } from 'antd';
 import styled from 'styled-components';
 
 import { CodingTool } from './components/CodingTool/CodingTool';
-import { GetStarted } from './components/GetStarted/GetStarted';
 import { MinutesPerRun } from './components/MinutesPerRun/MinutesPerRun';
+import { NewSession } from './components/NewSession/NewSession';
 import { COLOR } from './constants/theme';
 import { useSettings } from './hooks/useSettings';
 import { GlobalStyles as ConnectGlobalStyles } from './ui/GlobalStyles';
@@ -31,7 +31,7 @@ const Profile = () => {
 
   return (
     <Flex vertical gap={32} style={{ padding: '48px 28px' }}>
-      <GetStarted harness={data.harness} />
+      <NewSession harness={data.harness} />
       <SettingsGroup title="Settings">
         <CodingTool settings={data} />
         {/* a Connect build without the setting gets no field rather than an error */}

@@ -1,6 +1,5 @@
 import { Harness } from '../types';
 
-// Display names for the harnesses this build knows; the server owns which exist.
 const HARNESS_LABELS: Record<Harness, string> = {
   claude_code_desktop: 'Claude Desktop',
   claude_code_cli: 'Claude Code CLI',
