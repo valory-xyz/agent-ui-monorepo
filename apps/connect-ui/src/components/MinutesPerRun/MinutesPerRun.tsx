@@ -5,18 +5,10 @@ import styled from 'styled-components';
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
 import { SettingsRow } from '../../ui/SettingsGroup';
+import { parseMinutes } from '../../utils/minutes';
 
 const INVALID_MINUTES = 'Enter a whole number of minutes, 0 or more.';
 
-/** Whole minutes, 0 or more, up to the largest safe integer; anything else is null. */
-export const parseMinutes = (text: string): number | null => {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const minutes = Number(trimmed);
-  return Number.isSafeInteger(minutes) ? minutes : null;
-};
-
-// Filled, rounded gray field per Figma frame 8.
 const StyledInput = styled(Input)`
   width: 96px;
   border-radius: 10px;

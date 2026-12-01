@@ -1,9 +1,8 @@
 import { Alert, Button } from 'antd';
 import styled from 'styled-components';
 
-import { HARNESS_LABELS } from '../../constants/harnesses';
+import { harnessLabel } from '../../constants/harnesses';
 import { useNewSession } from '../../hooks/useNewSession';
-import { Harness } from '../../types';
 import { SettingsGroup, SettingsRow } from '../../ui/SettingsGroup';
 
 const GradientDot = styled.span`
@@ -15,16 +14,16 @@ const GradientDot = styled.span`
   vertical-align: -2px;
 `;
 
-// A harness this build has no name for (a newer Connect) is not named.
-const describe = (harness: Harness) => {
-  const label = HARNESS_LABELS[harness];
+const sessionDescription = (harness: string) => {
+  const label = harnessLabel(harness);
   return label
     ? `Open ${label} with your Connect agent ready to work.`
     : 'Open your coding tool with your Connect agent ready to work.';
 };
 
 type GetStartedProps = {
-  harness: Harness;
+  /** A newer Connect may report an id this build cannot name. */
+  harness: string;
 };
 
 export const GetStarted = ({ harness }: GetStartedProps) => {
@@ -34,7 +33,7 @@ export const GetStarted = ({ harness }: GetStartedProps) => {
     <SettingsGroup title="Session">
       <SettingsRow
         title="New session"
-        description={describe(harness)}
+        description={sessionDescription(harness)}
         control={
           <Button
             icon={<GradientDot />}

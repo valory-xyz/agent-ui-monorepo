@@ -27,7 +27,7 @@ export const COLOR = {
   BORDER_LIGHT: '#EAEDF1',
   FILL_SECONDARY: '#E4E4E4',
 
-  // Settings cards (Figma frame 8)
+  // Settings cards
   CARD_BORDER: '#DFE5EE',
   FIELD_BG: '#F4F7FA',
 

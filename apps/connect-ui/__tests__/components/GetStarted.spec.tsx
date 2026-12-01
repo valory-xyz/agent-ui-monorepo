@@ -2,9 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { GetStarted } from '../../src/components/GetStarted/GetStarted';
-import { Harness } from '../../src/types';
 
-const renderComponent = (harness: Harness = 'claude_code_desktop') => {
+const renderComponent = (harness = 'claude_code_desktop') => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -45,7 +44,7 @@ describe('GetStarted', () => {
   });
 
   it('falls back to a generic description for a coding tool this build cannot name', () => {
-    renderComponent('future_tool' as Harness);
+    renderComponent('future_tool');
 
     expect(
       screen.getByText('Open your coding tool with your Connect agent ready to work.'),

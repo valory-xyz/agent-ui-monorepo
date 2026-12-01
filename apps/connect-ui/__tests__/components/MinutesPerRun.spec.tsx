@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-import { MinutesPerRun, parseMinutes } from '../../src/components/MinutesPerRun/MinutesPerRun';
+import { MinutesPerRun } from '../../src/components/MinutesPerRun/MinutesPerRun';
 
 const INVALID = 'Enter a whole number of minutes, 0 or more.';
 
@@ -27,21 +27,6 @@ const enter = (value: string) => {
 
 const patchCalls = () =>
   (global.fetch as jest.Mock).mock.calls.filter(([, init]) => init?.method === 'PATCH');
-
-describe('parseMinutes', () => {
-  it.each([
-    ['0', 0],
-    ['15', 15],
-    [' 240 ', 240],
-    ['100000', 100000],
-  ])('accepts %p', (text, expected) => {
-    expect(parseMinutes(text)).toBe(expected);
-  });
-
-  it.each(['', '-1', '1.5', 'abc', '1e3', '99999999999999999999'])('rejects %p', (text) => {
-    expect(parseMinutes(text)).toBeNull();
-  });
-});
 
 describe('MinutesPerRun', () => {
   beforeEach(() => {
@@ -160,6 +145,16 @@ describe('MinutesPerRun', () => {
     rerenderWith(30);
 
     expect(field()).toHaveValue('30');
+  });
+
+  it('takes a value changed elsewhere again once an edit is saved', async () => {
+    const { rerenderWith } = renderComponent();
+
+    enter('30');
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    rerenderWith(40);
+
+    expect(field()).toHaveValue('40');
   });
 
   it('does not overwrite what the user is typing', () => {

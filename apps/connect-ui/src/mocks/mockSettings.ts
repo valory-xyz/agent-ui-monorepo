@@ -5,6 +5,7 @@ import {
   SessionResponse,
   SettingsPatch,
 } from '../types';
+import { parseMinutes } from '../utils/minutes';
 
 // The three states "OCB CLI" can be in; swap one into the mock state below to
 // see it. It ships as model_unavailable until its chat mechs are confirmed.
@@ -59,8 +60,12 @@ export const getMockSettings = (): ConnectSettings => ({
 export const applyMockSettingsPatch = (patch: SettingsPatch): ConnectSettings => {
   if (patch.harness) mockSettingsState.harness = patch.harness;
   if (patch.protected?.mode) mockSettingsState.protected.mode = patch.protected.mode;
-  if (patch.minutes_per_run !== undefined)
+  if (patch.minutes_per_run !== undefined) {
+    // as the server, which answers 422 to anything else
+    if (parseMinutes(String(patch.minutes_per_run)) === null)
+      throw new Error('Failed to update settings.');
     mockSettingsState.minutes_per_run = patch.minutes_per_run;
+  }
   return getMockSettings();
 };
 

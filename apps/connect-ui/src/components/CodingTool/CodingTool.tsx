@@ -1,7 +1,7 @@
 import { Alert, Flex, Select, Typography } from 'antd';
 import styled from 'styled-components';
 
-import { HARNESS_LABELS } from '../../constants/harnesses';
+import { harnessLabel } from '../../constants/harnesses';
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
 import { ConnectSettings, Harness, HarnessOption, HarnessUnavailableReason } from '../../types';
@@ -26,7 +26,7 @@ const LEGACY_HARNESSES: HarnessOption[] = [
 ];
 
 const toOption = (option: HarnessOption) => {
-  const label = HARNESS_LABELS[option.id];
+  const label = harnessLabel(option.id);
   const reason = option.available
     ? undefined
     : (UNAVAILABLE_TEXT[option.unavailable_reason] ?? UNAVAILABLE_FALLBACK);
@@ -80,7 +80,7 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
   // for it (only the `protected` object is password-gated).
   const { mutate, isPending, error, reset } = useUpdateSettings();
   const options = (settings.harnesses ?? LEGACY_HARNESSES)
-    .filter(({ id }) => Object.prototype.hasOwnProperty.call(HARNESS_LABELS, id))
+    .filter(({ id }) => harnessLabel(id) !== undefined)
     .map(toOption);
 
   return (

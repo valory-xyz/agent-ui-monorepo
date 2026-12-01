@@ -70,6 +70,19 @@ describe('App', () => {
     expect(screen.queryByText('Whitelisted addresses')).not.toBeInTheDocument();
   });
 
+  it('shows a saved 0 rather than hiding the field', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ ...settings, minutes_per_run: 0 }),
+    });
+
+    renderApp();
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Minutes per run' })).toHaveValue('0'),
+    );
+  });
+
   it('hides Minutes per run for a Connect build that does not report it', async () => {
     const legacy: ConnectSettings = { ...settings };
     delete legacy.minutes_per_run;

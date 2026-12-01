@@ -46,4 +46,12 @@ describe('useUpdateSettings – dev mock mode', () => {
     await waitFor(() => expect(result.current.data?.minutes_per_run).toBe(30));
     expect(global.fetch).not.toHaveBeenCalled();
   });
+
+  it('refuses minutes per run the server would refuse', async () => {
+    const { result } = renderHook(() => useUpdateSettings(), { wrapper: createWrapper() });
+
+    result.current.mutate({ minutes_per_run: -1 });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
 });

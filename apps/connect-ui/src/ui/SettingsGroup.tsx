@@ -3,7 +3,6 @@ import styled from 'styled-components';
 
 import { COLOR } from '../constants/theme';
 
-// Figma frame 8: a small heading above a bordered card of rows.
 const Group = styled.section`
   display: flex;
   flex-direction: column;
