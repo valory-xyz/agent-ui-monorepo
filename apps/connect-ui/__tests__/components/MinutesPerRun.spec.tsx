@@ -1,0 +1,159 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+import { MinutesPerRun, parseMinutes } from '../../src/components/MinutesPerRun/MinutesPerRun';
+
+const INVALID = 'Enter a whole number of minutes, 0 or more.';
+
+const renderComponent = (minutes = 15) => {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  const ui = (value: number) => (
+    <QueryClientProvider client={queryClient}>
+      <MinutesPerRun minutes={value} />
+    </QueryClientProvider>
+  );
+  const view = render(ui(minutes));
+  return { ...view, rerenderWith: (value: number) => view.rerender(ui(value)) };
+};
+
+const field = () => screen.getByRole('textbox', { name: 'Minutes per run' });
+
+const enter = (value: string) => {
+  fireEvent.change(field(), { target: { value } });
+  fireEvent.blur(field());
+};
+
+const patchCalls = () =>
+  (global.fetch as jest.Mock).mock.calls.filter(([, init]) => init?.method === 'PATCH');
+
+describe('parseMinutes', () => {
+  it.each([
+    ['0', 0],
+    ['15', 15],
+    [' 240 ', 240],
+    ['100000', 100000],
+  ])('accepts %p', (text, expected) => {
+    expect(parseMinutes(text)).toBe(expected);
+  });
+
+  it.each(['', '-1', '1.5', 'abc', '1e3', '99999999999999999999'])('rejects %p', (text) => {
+    expect(parseMinutes(text)).toBeNull();
+  });
+});
+
+describe('MinutesPerRun', () => {
+  beforeEach(() => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ minutes_per_run: 30 }),
+    });
+  });
+
+  afterEach(() => {
+    const g = global as unknown as Record<string, unknown>;
+    delete g['fetch'];
+  });
+
+  it('shows the saved value and the copy', () => {
+    renderComponent();
+
+    expect(field()).toHaveValue('15');
+    expect(
+      screen.getByText(
+        'How long Connect works before Auto-run can switch to your next agent. With 0, it can switch right away.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('saves a valid change at once with PATCH /settings', async () => {
+    renderComponent();
+
+    enter('30');
+
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    const [url, init] = patchCalls()[0];
+    expect(url).toContain('/settings');
+    expect(JSON.parse(init.body)).toEqual({ minutes_per_run: 30 });
+  });
+
+  it('saves on Enter', async () => {
+    renderComponent();
+
+    fireEvent.change(field(), { target: { value: '45' } });
+    fireEvent.keyDown(field(), { key: 'Enter', code: 'Enter', keyCode: 13 });
+
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    expect(JSON.parse(patchCalls()[0][1].body)).toEqual({ minutes_per_run: 45 });
+  });
+
+  it('saves 0', async () => {
+    renderComponent();
+
+    enter('0');
+
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    expect(JSON.parse(patchCalls()[0][1].body)).toEqual({ minutes_per_run: 0 });
+  });
+
+  it.each(['-1', '1.5', '', 'abc'])('refuses %p inline and keeps the last saved value', (value) => {
+    renderComponent();
+
+    enter(value);
+
+    expect(screen.getByText(INVALID)).toBeInTheDocument();
+    expect(field()).toHaveValue('15');
+    expect(patchCalls()).toHaveLength(0);
+  });
+
+  it('clears the inline error once the user types again', () => {
+    renderComponent();
+
+    enter('abc');
+    fireEvent.change(field(), { target: { value: '2' } });
+
+    expect(screen.queryByText(INVALID)).not.toBeInTheDocument();
+  });
+
+  it('sends nothing when the value is unchanged', () => {
+    renderComponent();
+
+    enter('15');
+
+    expect(patchCalls()).toHaveLength(0);
+  });
+
+  it('shows the error and reverts to the saved value when the save fails', async () => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: () => Promise.resolve({}),
+    });
+    renderComponent();
+
+    enter('30');
+
+    await waitFor(() => expect(screen.getByText('Failed to update settings.')).toBeInTheDocument());
+    expect(field()).toHaveValue('15');
+  });
+
+  it('shows a value changed elsewhere on the next settings read', () => {
+    const { rerenderWith } = renderComponent();
+
+    rerenderWith(30);
+
+    expect(field()).toHaveValue('30');
+  });
+
+  it('does not overwrite what the user is typing', () => {
+    const { rerenderWith } = renderComponent();
+
+    fireEvent.focus(field());
+    fireEvent.change(field(), { target: { value: '4' } });
+    rerenderWith(30);
+
+    expect(field()).toHaveValue('4');
+  });
+});

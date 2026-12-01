@@ -60,7 +60,7 @@ describe('CodingTool', () => {
     renderComponent();
 
     expect(screen.getByText('Coding tool')).toBeInTheDocument();
-    expect(screen.getByText('Choose where you run your Connect agent.')).toBeInTheDocument();
+    expect(screen.getByText('Where Connect sessions open.')).toBeInTheDocument();
     expect(screen.getByText('Claude Desktop')).toBeInTheDocument();
   });
 

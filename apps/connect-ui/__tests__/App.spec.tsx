@@ -21,6 +21,7 @@ const settings: ConnectSettings = {
       unavailable_reason: 'model_unavailable',
     },
   ],
+  minutes_per_run: 15,
 };
 
 const renderApp = () => {
@@ -60,11 +61,26 @@ describe('App', () => {
 
     renderApp();
 
-    await waitFor(() => expect(screen.getByText('Get started with Connect')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('New session')).toBeInTheDocument());
     expect(screen.getByText('Coding tool')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Minutes per run' })).toHaveValue('15');
     // The Restricted/Unrestricted mode and Whitelisted addresses sections were
     // removed from the agent UI.
     expect(screen.queryByText('Transaction mode')).not.toBeInTheDocument();
     expect(screen.queryByText('Whitelisted addresses')).not.toBeInTheDocument();
+  });
+
+  it('hides Minutes per run for a Connect build that does not report it', async () => {
+    const legacy: ConnectSettings = { ...settings };
+    delete legacy.minutes_per_run;
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(legacy),
+    });
+
+    renderApp();
+
+    await waitFor(() => expect(screen.getByText('Coding tool')).toBeInTheDocument());
+    expect(screen.queryByText('Minutes per run')).not.toBeInTheDocument();
   });
 });

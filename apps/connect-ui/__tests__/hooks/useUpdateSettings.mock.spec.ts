@@ -37,4 +37,13 @@ describe('useUpdateSettings – dev mock mode', () => {
     expect(result.current.data?.harness).toBe('claude_code_cli');
     expect(global.fetch).not.toHaveBeenCalled();
   });
+
+  it('applies minutes per run to the stateful mock', async () => {
+    const { result } = renderHook(() => useUpdateSettings(), { wrapper: createWrapper() });
+
+    result.current.mutate({ minutes_per_run: 30 });
+
+    await waitFor(() => expect(result.current.data?.minutes_per_run).toBe(30));
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
 });

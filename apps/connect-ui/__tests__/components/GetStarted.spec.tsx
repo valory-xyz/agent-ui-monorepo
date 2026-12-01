@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { GetStarted } from '../../src/components/GetStarted/GetStarted';
+import { Harness } from '../../src/types';
 
-const renderComponent = () => {
+const renderComponent = (harness: Harness = 'claude_code_desktop') => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <GetStarted />
+      <GetStarted harness={harness} />
     </QueryClientProvider>,
   );
 };
@@ -27,11 +28,28 @@ describe('GetStarted', () => {
   it('renders the section copy and button', () => {
     renderComponent();
 
-    expect(screen.getByText('Get started with Connect')).toBeInTheDocument();
+    expect(screen.getByText('Session')).toBeInTheDocument();
+    expect(screen.getByText('New session')).toBeInTheDocument();
     expect(
-      screen.getByText('Work with your Connect agent from your coding tool.'),
+      screen.getByText('Open Claude Desktop with your Connect agent ready to work.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /New Connect Session/ })).toBeInTheDocument();
+  });
+
+  it('names the selected coding tool', () => {
+    renderComponent('codex_cli');
+
+    expect(
+      screen.getByText('Open Codex CLI with your Connect agent ready to work.'),
+    ).toBeInTheDocument();
+  });
+
+  it('falls back to a generic description for a coding tool this build cannot name', () => {
+    renderComponent('future_tool' as Harness);
+
+    expect(
+      screen.getByText('Open your coding tool with your Connect agent ready to work.'),
+    ).toBeInTheDocument();
   });
 
   it('POSTs to /session on click and shows no error on a successful launch', async () => {
