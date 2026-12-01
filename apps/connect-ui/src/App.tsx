@@ -1,12 +1,14 @@
 import { ErrorBoundary } from '@agent-ui-monorepo/ui-error-boundary';
 import { GlobalStyles } from '@agent-ui-monorepo/ui-theme';
-import { App as AntdApp, Divider, Flex, Spin } from 'antd';
+import { App as AntdApp, Flex, Spin } from 'antd';
 import styled from 'styled-components';
 
 import { CodingTool } from './components/CodingTool/CodingTool';
 import { GetStarted } from './components/GetStarted/GetStarted';
+import { MinutesPerRun } from './components/MinutesPerRun/MinutesPerRun';
 import { COLOR } from './constants/theme';
 import { useSettings } from './hooks/useSettings';
+import { SettingsGroup } from './ui/SettingsCard';
 import { GlobalStyles as ConnectGlobalStyles } from './ui/GlobalStyles';
 
 const Panel = styled.div`
@@ -28,11 +30,14 @@ const Profile = () => {
   }
 
   return (
-    <>
-      <GetStarted />
-      <Divider style={{ margin: 0 }} />
-      <CodingTool settings={data} />
-    </>
+    <Flex vertical gap={32} style={{ padding: '48px 28px' }}>
+      <GetStarted harness={data.harness} />
+      <SettingsGroup title="Settings">
+        <CodingTool settings={data} />
+        {/* a Connect build without the setting gets no field rather than an error */}
+        {data.minutes_per_run !== undefined && <MinutesPerRun minutes={data.minutes_per_run} />}
+      </SettingsGroup>
+    </Flex>
   );
 };
 
