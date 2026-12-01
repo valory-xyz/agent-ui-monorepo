@@ -117,11 +117,26 @@ describe('MinutesPerRun', () => {
     expect(screen.queryByText(INVALID)).not.toBeInTheDocument();
   });
 
-  it('sends nothing when the value is unchanged', () => {
+  it('sends nothing when the edited value equals the saved one', async () => {
     renderComponent();
 
-    enter('15');
+    enter('015');
 
+    // let a mutation, had one been started, reach fetch
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(patchCalls()).toHaveLength(0);
+    expect(field()).toHaveValue('15');
+  });
+
+  it('saves nothing when a focused, untouched field loses focus after a change elsewhere', async () => {
+    const { rerenderWith } = renderComponent();
+
+    fireEvent.focus(field());
+    rerenderWith(30);
+    fireEvent.blur(field());
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(field()).toHaveValue('30');
     expect(patchCalls()).toHaveLength(0);
   });
 

@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { HARNESS_LABELS } from '../../constants/harnesses';
 import { useNewSession } from '../../hooks/useNewSession';
 import { Harness } from '../../types';
-import { SettingsGroup, SettingsRow } from '../../ui/SettingsCard';
+import { SettingsGroup, SettingsRow } from '../../ui/SettingsGroup';
 
 const GradientDot = styled.span`
   display: inline-block;

@@ -4,11 +4,11 @@ import styled from 'styled-components';
 
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
-import { SettingsRow } from '../../ui/SettingsCard';
+import { SettingsRow } from '../../ui/SettingsGroup';
 
 const INVALID_MINUTES = 'Enter a whole number of minutes, 0 or more.';
 
-/** Whole minutes, 0 or more, no maximum; anything else is null. */
+/** Whole minutes, 0 or more, up to the largest safe integer; anything else is null. */
 export const parseMinutes = (text: string): number | null => {
   const trimmed = text.trim();
   if (!/^\d+$/.test(trimmed)) return null;
@@ -16,7 +16,7 @@ export const parseMinutes = (text: string): number | null => {
   return Number.isSafeInteger(minutes) ? minutes : null;
 };
 
-// Filled, rounded gray field per Figma frame 8, sized to its value.
+// Filled, rounded gray field per Figma frame 8.
 const StyledInput = styled(Input)`
   width: 96px;
   border-radius: 10px;
@@ -39,16 +39,15 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
   const { mutate, isPending, error, reset } = useUpdateSettings();
   const [draft, setDraft] = useState(String(minutes));
   const [invalid, setInvalid] = useState(false);
-  const editing = useRef(false);
+  const edited = useRef(false);
 
-  // a value changed elsewhere (Pearl's chat) shows on the next settings read,
-  // unless the user is typing over it
+  // a value changed elsewhere (Pearl's chat) shows unless the user is typing over it
   useEffect(() => {
-    if (!editing.current) setDraft(String(minutes));
+    if (!edited.current) setDraft(String(minutes));
   }, [minutes]);
 
   const commit = () => {
-    editing.current = false;
+    edited.current = false;
     const parsed = parseMinutes(draft);
     if (parsed === null) {
       setInvalid(true);
@@ -77,10 +76,8 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
           value={draft}
           disabled={isPending}
           status={invalid ? 'error' : undefined}
-          onFocus={() => {
-            editing.current = true;
-          }}
           onChange={(event) => {
+            edited.current = true;
             setInvalid(false);
             reset();
             setDraft(event.target.value);

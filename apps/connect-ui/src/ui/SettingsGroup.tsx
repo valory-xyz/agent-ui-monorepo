@@ -10,7 +10,6 @@ const Group = styled.section`
   gap: 8px;
 `;
 
-// Group heading — 14px / 500 / 20px, tertiary text, inset 4px.
 const Heading = styled.h2`
   margin: 0;
   padding-left: 4px;
@@ -63,7 +62,6 @@ const RowText = styled.div`
   max-width: 450px;
 `;
 
-// Row title — 16px / 500 / 24px, black.
 const RowTitle = styled.h3`
   margin: 0;
   font-weight: 500;
@@ -72,7 +70,6 @@ const RowTitle = styled.h3`
   color: ${COLOR.BLACK};
 `;
 
-// Row hint — 14px / 400 / 20px, tertiary text.
 const RowDescription = styled.p`
   margin: 0;
   font-weight: 400;

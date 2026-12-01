@@ -9,7 +9,7 @@ import { MinutesPerRun } from './components/MinutesPerRun/MinutesPerRun';
 import { COLOR } from './constants/theme';
 import { useSettings } from './hooks/useSettings';
 import { GlobalStyles as ConnectGlobalStyles } from './ui/GlobalStyles';
-import { SettingsGroup } from './ui/SettingsCard';
+import { SettingsGroup } from './ui/SettingsGroup';
 
 const Panel = styled.div`
   flex: 1;

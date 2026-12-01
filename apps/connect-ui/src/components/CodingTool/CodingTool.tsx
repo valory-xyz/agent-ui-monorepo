@@ -5,7 +5,7 @@ import { HARNESS_LABELS } from '../../constants/harnesses';
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
 import { ConnectSettings, Harness, HarnessOption, HarnessUnavailableReason } from '../../types';
-import { SettingsRow } from '../../ui/SettingsCard';
+import { SettingsRow } from '../../ui/SettingsGroup';
 
 const UNAVAILABLE_TEXT: Record<HarnessUnavailableReason, string> = {
   windows_unsupported: 'Not available on Windows yet',

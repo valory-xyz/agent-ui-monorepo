@@ -46,10 +46,7 @@ export type ConnectSettings = {
   harness: Harness;
   /** Absent from Connect builds that predate harness availability. */
   harnesses?: HarnessOption[];
-  /**
-   * How long Connect works before Auto-run can switch to the next agent, in
-   * whole minutes (0 or more). Absent from Connect builds that predate it.
-   */
+  /** Whole minutes, 0 or more; absent from Connect builds that predate it. */
   minutes_per_run?: number;
 };
 
