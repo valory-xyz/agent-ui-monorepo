@@ -46,6 +46,11 @@ export type ConnectSettings = {
   harness: Harness;
   /** Absent from Connect builds that predate harness availability. */
   harnesses?: HarnessOption[];
+  /**
+   * How long Connect works before Auto-run can switch to the next agent, in
+   * whole minutes (0 or more). Absent from Connect builds that predate it.
+   */
+  minutes_per_run?: number;
 };
 
 /**
@@ -60,6 +65,8 @@ export type SettingsPatch = {
     mode?: TransactionMode;
   };
   harness?: Harness;
+  /** Whole minutes, 0 or more; the server answers 422 otherwise. */
+  minutes_per_run?: number;
 };
 
 export type SessionResponse = {

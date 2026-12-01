@@ -42,6 +42,7 @@ const mockSettingsState: Required<ConnectSettings> = {
     { id: 'codex_cli', available: true },
     MOCK_OCB_OPTIONS.model_unavailable,
   ],
+  minutes_per_run: 15,
 };
 
 export const getMockSettings = (): ConnectSettings => ({
@@ -51,12 +52,14 @@ export const getMockSettings = (): ConnectSettings => ({
   },
   harness: mockSettingsState.harness,
   harnesses: mockSettingsState.harnesses.map((option) => ({ ...option })),
+  minutes_per_run: mockSettingsState.minutes_per_run,
 });
 
 // Stateful so changes survive the query invalidation refetch in mock mode.
 export const applyMockSettingsPatch = (patch: SettingsPatch): ConnectSettings => {
   if (patch.harness) mockSettingsState.harness = patch.harness;
   if (patch.protected?.mode) mockSettingsState.protected.mode = patch.protected.mode;
+  if (patch.minutes_per_run !== undefined) mockSettingsState.minutes_per_run = patch.minutes_per_run;
   return getMockSettings();
 };
 
