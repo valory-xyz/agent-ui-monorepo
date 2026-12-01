@@ -59,7 +59,8 @@ export const getMockSettings = (): ConnectSettings => ({
 export const applyMockSettingsPatch = (patch: SettingsPatch): ConnectSettings => {
   if (patch.harness) mockSettingsState.harness = patch.harness;
   if (patch.protected?.mode) mockSettingsState.protected.mode = patch.protected.mode;
-  if (patch.minutes_per_run !== undefined) mockSettingsState.minutes_per_run = patch.minutes_per_run;
+  if (patch.minutes_per_run !== undefined)
+    mockSettingsState.minutes_per_run = patch.minutes_per_run;
   return getMockSettings();
 };
 
