@@ -1,8 +1,10 @@
-import { Alert, Button, Flex } from 'antd';
+import { Alert, Button } from 'antd';
 import styled from 'styled-components';
 
+import { HARNESS_LABELS } from '../../constants/harnesses';
 import { useNewSession } from '../../hooks/useNewSession';
-import { Section } from '../../ui/Section';
+import { Harness } from '../../types';
+import { SettingsGroup, SettingsRow } from '../../ui/SettingsCard';
 
 const GradientDot = styled.span`
   display: inline-block;
@@ -13,25 +15,39 @@ const GradientDot = styled.span`
   vertical-align: -2px;
 `;
 
-export const GetStarted = () => {
+// A harness this build has no name for (a newer Connect) is not named.
+const describe = (harness: Harness) => {
+  const label = HARNESS_LABELS[harness];
+  return label
+    ? `Open ${label} with your Connect agent ready to work.`
+    : 'Open your coding tool with your Connect agent ready to work.';
+};
+
+type GetStartedProps = {
+  harness: Harness;
+};
+
+export const GetStarted = ({ harness }: GetStartedProps) => {
   const { mutate, isPending, error, reset } = useNewSession();
 
   return (
-    <Section
-      title="Get started with Connect"
-      description="Work with your Connect agent from your coding tool."
-    >
-      <Flex vertical align="flex-start" gap={12}>
-        <Button
-          icon={<GradientDot />}
-          loading={isPending}
-          onClick={() => mutate()}
-          style={{ fontSize: 14, width: 204 }}
-        >
-          New Connect Session
-        </Button>
+    <SettingsGroup title="Session">
+      <SettingsRow
+        title="New session"
+        description={describe(harness)}
+        control={
+          <Button
+            icon={<GradientDot />}
+            loading={isPending}
+            onClick={() => mutate()}
+            style={{ fontSize: 14 }}
+          >
+            New Connect Session
+          </Button>
+        }
+      >
         {error && <Alert type="error" showIcon closable onClose={reset} message={error.message} />}
-      </Flex>
-    </Section>
+      </SettingsRow>
+    </SettingsGroup>
   );
 };

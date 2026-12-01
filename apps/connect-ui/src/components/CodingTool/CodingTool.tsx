@@ -1,20 +1,11 @@
 import { Alert, Flex, Select, Typography } from 'antd';
 import styled from 'styled-components';
 
+import { HARNESS_LABELS } from '../../constants/harnesses';
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
 import { ConnectSettings, Harness, HarnessOption, HarnessUnavailableReason } from '../../types';
-import { Section } from '../../ui/Section';
-
-// The server owns which harnesses exist and their order (GET /settings
-// `harnesses`); this only names them. An id missing here is skipped.
-const HARNESS_LABELS: Record<Harness, string> = {
-  claude_code_desktop: 'Claude Desktop',
-  claude_code_cli: 'Claude Code CLI',
-  codex_desktop: 'Codex Desktop',
-  codex_cli: 'Codex CLI',
-  ocb_cli: 'OCB CLI',
-};
+import { SettingsRow } from '../../ui/SettingsCard';
 
 const UNAVAILABLE_TEXT: Record<HarnessUnavailableReason, string> = {
   windows_unsupported: 'Not available on Windows yet',
@@ -93,8 +84,10 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
     .map(toOption);
 
   return (
-    <Section title="Coding tool" description="Choose where you run your Connect agent.">
-      <Flex vertical align="flex-start" gap={12}>
+    <SettingsRow
+      title="Coding tool"
+      description="Where Connect sessions open."
+      control={
         <StyledSelect
           variant="filled"
           value={settings.harness}
@@ -104,8 +97,9 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
           popupMatchSelectWidth={false}
           popupClassName="connect-harness-popup"
         />
-        {error && <Alert type="error" showIcon closable onClose={reset} message={error.message} />}
-      </Flex>
-    </Section>
+      }
+    >
+      {error && <Alert type="error" showIcon closable onClose={reset} message={error.message} />}
+    </SettingsRow>
   );
 };
