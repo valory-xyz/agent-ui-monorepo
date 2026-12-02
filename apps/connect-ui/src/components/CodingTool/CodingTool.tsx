@@ -6,6 +6,7 @@ import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
 import { ConnectSettings, Harness, HarnessOption, HarnessUnavailableReason } from '../../types';
 import { SettingsRow } from '../../ui/SettingsGroup';
+import { hasKey } from '../../utils/hasKey';
 
 const UNAVAILABLE_TEXT: Record<HarnessUnavailableReason, string> = {
   windows_unsupported: 'Not available on Windows yet',
@@ -25,11 +26,8 @@ const LEGACY_HARNESSES: { id: Harness; available: true }[] = [
   { id: 'codex_cli', available: true },
 ];
 
-const isKnownReason = (reason: string): reason is HarnessUnavailableReason =>
-  Object.prototype.hasOwnProperty.call(UNAVAILABLE_TEXT, reason);
-
 const unavailableText = (reason: string) =>
-  isKnownReason(reason) ? UNAVAILABLE_TEXT[reason] : UNAVAILABLE_FALLBACK;
+  hasKey(UNAVAILABLE_TEXT, reason) ? UNAVAILABLE_TEXT[reason] : UNAVAILABLE_FALLBACK;
 
 const toOption = (option: HarnessOption) => {
   const label = harnessLabel(option.id);
