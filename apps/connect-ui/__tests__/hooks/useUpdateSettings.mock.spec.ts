@@ -50,6 +50,15 @@ describe('useUpdateSettings – dev mock mode', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  it('saves 0 minutes per run, the boundary the scope calls out', async () => {
+    const { result } = renderHook(() => useUpdateSettings(), { wrapper: createWrapper() });
+
+    result.current.mutate({ minutes_per_run: 0 as WholeMinutes });
+
+    await waitFor(() => expect(result.current.data?.minutes_per_run).toBe(0));
+    expect(getMockSettings().minutes_per_run).toBe(0);
+  });
+
   it('refuses minutes per run the server would refuse, keeping the saved value', async () => {
     const before = getMockSettings().minutes_per_run;
     const { result } = renderHook(() => useUpdateSettings(), { wrapper: createWrapper() });
