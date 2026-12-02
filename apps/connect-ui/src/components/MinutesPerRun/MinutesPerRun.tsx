@@ -54,7 +54,7 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
     if (parsed === minutes) return;
     mutate(
       { minutes_per_run: parsed },
-      // the saved value stays what the server last returned
+      // `saved`, not `minutes`: a refetch during the save leaves this closure's `minutes` stale
       { onError: () => setDraft(String(saved.current)) },
     );
   };
@@ -81,8 +81,7 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
           onPressEnter={commit}
         />
       }
-      error={error}
-      onErrorClose={reset}
+      failure={{ error, onClose: reset }}
     >
       {invalid && <Typography.Text type="danger">{INVALID_MINUTES}</Typography.Text>}
     </SettingsRow>

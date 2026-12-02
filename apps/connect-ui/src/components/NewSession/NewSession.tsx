@@ -44,8 +44,7 @@ export const NewSession = ({ harness }: NewSessionProps) => {
             New Connect Session
           </Button>
         }
-        error={error}
-        onErrorClose={reset}
+        failure={{ error, onClose: reset }}
       />
     </SettingsGroup>
   );

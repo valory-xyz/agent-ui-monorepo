@@ -100,8 +100,7 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
           popupClassName="connect-harness-popup"
         />
       }
-      error={error}
-      onErrorClose={reset}
+      failure={{ error, onClose: reset }}
     />
   );
 };

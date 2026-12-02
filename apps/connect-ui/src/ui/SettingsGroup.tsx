@@ -81,13 +81,10 @@ const RowDescription = styled.p`
 type SettingsRowProps = {
   title: string;
   description: string;
-  /** The row's control, right-aligned. */
   control: ReactNode;
-  /** Full-width content under the row. */
   children?: ReactNode;
-  /** A failed action, shown as a dismissable alert under the row. */
-  error?: Error | null;
-  onErrorClose?: () => void;
+  /** Closing the alert must clear `error`, or a later failure never shows. */
+  failure?: { error: Error | null; onClose: () => void };
 };
 
 export const SettingsRow = ({
@@ -95,8 +92,7 @@ export const SettingsRow = ({
   description,
   control,
   children,
-  error,
-  onErrorClose,
+  failure,
 }: SettingsRowProps) => (
   <Row>
     <RowMain>
@@ -107,8 +103,14 @@ export const SettingsRow = ({
       {control}
     </RowMain>
     {children}
-    {error && (
-      <Alert type="error" showIcon closable onClose={onErrorClose} message={error.message} />
+    {failure?.error && (
+      <Alert
+        type="error"
+        showIcon
+        closable
+        onClose={failure.onClose}
+        message={failure.error.message}
+      />
     )}
   </Row>
 );
