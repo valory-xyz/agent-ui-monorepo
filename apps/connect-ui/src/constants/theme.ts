@@ -27,11 +27,9 @@ export const COLOR = {
   BORDER_LIGHT: '#EAEDF1',
   FILL_SECONDARY: '#E4E4E4',
 
-  // Settings cards
   CARD_BORDER: '#DFE5EE',
   FIELD_BG: '#F4F7FA',
 
-  // New session button's dot
   SESSION_DOT_START: '#B57BFF',
   SESSION_DOT_END: '#4E5DE4',
 
