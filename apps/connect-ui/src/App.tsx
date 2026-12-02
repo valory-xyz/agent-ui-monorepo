@@ -18,6 +18,13 @@ const Panel = styled.div`
   border-right: 1px solid ${COLOR.BORDER};
 `;
 
+const ProfileLayout = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  padding: 48px 28px;
+`;
+
 const Profile = () => {
   const { data } = useSettings();
 
@@ -30,13 +37,13 @@ const Profile = () => {
   }
 
   return (
-    <Flex vertical gap={32} style={{ padding: '48px 28px' }}>
+    <ProfileLayout>
       <NewSession harness={data.harness} />
       <SettingsGroup title="Settings">
         <CodingTool settings={data} />
         {data.minutes_per_run !== undefined && <MinutesPerRun minutes={data.minutes_per_run} />}
       </SettingsGroup>
-    </Flex>
+    </ProfileLayout>
   );
 };
 
