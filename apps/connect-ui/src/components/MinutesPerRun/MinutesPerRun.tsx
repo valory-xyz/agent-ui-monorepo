@@ -33,10 +33,10 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
   const [invalid, setInvalid] = useState(false);
   const edited = useRef(false);
   const saved = useRef(minutes);
-  saved.current = minutes;
 
   // a value changed elsewhere (Pearl's chat) shows unless the user is typing over it
   useEffect(() => {
+    saved.current = minutes; // set once the value is on screen, never mid-render
     if (!edited.current) setDraft(String(minutes));
   }, [minutes]);
 
