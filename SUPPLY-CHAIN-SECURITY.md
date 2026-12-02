@@ -92,7 +92,7 @@ The full set is enumerated in [`.supply-chain/install-hooks.allowlist`](./.suppl
 
 **Repo-specific watches** (high-value attack targets in our tree):
 
-- [`react-router-dom`](https://www.npmjs.com/package/react-router-dom) — every app pulls it in. The `react-router` / `@remix-run/router` line has generated advisories; GHSA-x8j4-g9rr-8j87 (route-matching ReDoS, fixed only in v7) is allowlisted because no app runs route matching — only agentsfun-ui mounts a bare `BrowserRouter`. Scrutinize bumps, and re-check that entry before adding `Routes`, `useRoutes` or `matchPath`.
+- [`react-router-dom`](https://www.npmjs.com/package/react-router-dom) — every app pulls it in. The `react-router` / `@remix-run/router` line has generated advisories; GHSA-x8j4-g9rr-8j87 is allowlisted, see `.supply-chain/audit-allowlist.json` for why. Scrutinize bumps.
 - [`viem`](https://www.npmjs.com/package/viem) — EVM RPC client used in `babydegen-ui` for client-side withdrawal-address validation. Wallet/signing libraries are high-value targets; scrutinize bumps even more carefully than the rest of the tree.
 - [`styled-components`](https://www.npmjs.com/package/styled-components) — pinned at the old 5.x line. Its `babel-plugin-styled-components` transitive deps (`lodash`, `picomatch`) are the source of two allowlisted highs. A v6 migration is parked work; pinning lowers compromise risk because the version is older and well-vetted, but the transitive tree is harder to patch.
 - [`antd`](https://www.npmjs.com/package/antd) — large transitive surface (over 100 packages). Used by every app. Patch bumps tend to be small but should be reviewed for unexpected new transitive deps.
@@ -299,7 +299,7 @@ This file lands as part of Phase 2 of the supply-chain hardening plan. Items her
 - [x] **Code scanning** via GitHub CodeQL (default setup).
 - [ ] **Strip tildes (`~`)** on the remaining `@swc-node/register`, `@swc/cli`, `@swc/core`, `@swc/helpers`, `jsdom`, `typescript` entries. Plan 1.2 was scoped to carets only; tildes carry the same patch-bump-on-clean-install risk.
 - [ ] Migrate `styled-components` 5.3.6 → 6.x to clear the allowlisted `babel-plugin-styled-components` transitives (`lodash`, `picomatch`). Major-version migration; non-trivial.
-- [ ] Bump `react-router-dom` 6.29.0 → 6.30.2+ to clear the allowlisted `@remix-run/router` advisory. Patch bump within v6, low risk.
+- [ ] Migrate `react-router-dom` 6.x → 7.x to clear the allowlisted GHSA-x8j4-g9rr-8j87 (fixed only in v7). Major-version migration.
 
 ## References
 
