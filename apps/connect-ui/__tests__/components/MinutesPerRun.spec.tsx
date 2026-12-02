@@ -20,6 +20,7 @@ const renderComponent = (minutes = 15) => {
 };
 
 const field = () => screen.getByRole('textbox', { name: 'Minutes per run' });
+const fieldWrapper = () => field().closest('.ant-input-affix-wrapper');
 
 const enter = (value: string) => {
   fireEvent.change(field(), { target: { value } });
@@ -95,6 +96,7 @@ describe('MinutesPerRun', () => {
     enter(value);
 
     expect(screen.getByText(INVALID)).toBeInTheDocument();
+    expect(fieldWrapper()).toHaveClass('ant-input-status-error');
     expect(field()).toHaveValue('15');
     expect(patchCalls()).toHaveLength(0);
   });
@@ -106,6 +108,7 @@ describe('MinutesPerRun', () => {
     fireEvent.change(field(), { target: { value: '2' } });
 
     expect(screen.queryByText(INVALID)).not.toBeInTheDocument();
+    expect(fieldWrapper()).not.toHaveClass('ant-input-status-error');
   });
 
   it('sends nothing when the edited value equals the saved one', async () => {
