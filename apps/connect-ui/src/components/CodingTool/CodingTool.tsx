@@ -1,10 +1,10 @@
-import { Alert, Flex, Select, Typography } from 'antd';
+import { Flex, Select, Typography } from 'antd';
 import styled from 'styled-components';
 
-import { harnessLabel } from '../../constants/harnesses';
+import { harnessLabel, isKnownHarness } from '../../constants/harnesses';
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
-import { ConnectSettings, Harness, HarnessOption, HarnessUnavailableReason } from '../../types';
+import { ConnectSettings, HarnessOption, HarnessUnavailableReason } from '../../types';
 import { SettingsRow } from '../../ui/SettingsGroup';
 
 const UNAVAILABLE_TEXT: Record<HarnessUnavailableReason, string> = {
@@ -48,7 +48,7 @@ const toOption = (option: HarnessOption) => {
 
 // Filled, rounded gray control per Figma — no border, subtle gray fill that
 // darkens on hover, 36px tall (Select `controlHeight` token in theme.ts).
-const StyledSelect = styled(Select<Harness>)`
+const StyledSelect = styled(Select<string>)`
   width: max-content;
 
   .ant-select-selector {
@@ -80,7 +80,7 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
   // for it (only the `protected` object is password-gated).
   const { mutate, isPending, error, reset } = useUpdateSettings();
   const options = (settings.harnesses ?? LEGACY_HARNESSES)
-    .filter(({ id }) => harnessLabel(id) !== undefined)
+    .filter(({ id }) => isKnownHarness(id))
     .map(toOption);
 
   return (
@@ -93,13 +93,13 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
           value={settings.harness}
           options={options}
           loading={isPending}
-          onChange={(value) => mutate({ harness: value })}
+          onChange={(value) => isKnownHarness(value) && mutate({ harness: value })}
           popupMatchSelectWidth={false}
           popupClassName="connect-harness-popup"
         />
       }
-    >
-      {error && <Alert type="error" showIcon closable onClose={reset} message={error.message} />}
-    </SettingsRow>
+      error={error}
+      onErrorClose={reset}
+    />
   );
 };

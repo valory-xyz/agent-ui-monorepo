@@ -29,8 +29,12 @@ export type HarnessUnavailableReason = 'windows_unsupported' | 'model_unavailabl
  * reason comes with, and only with, an unavailable harness.
  */
 export type HarnessOption =
-  | { id: Harness; available: true }
-  | { id: Harness; available: false; unavailable_reason: HarnessUnavailableReason };
+  | { id: string; available: true }
+  | {
+      id: string;
+      available: false;
+      unavailable_reason: HarnessUnavailableReason;
+    };
 
 /** chain -> addresses the service safe may call in restricted mode */
 export type Whitelist = Record<string, string[]>;
@@ -43,7 +47,8 @@ export type ProtectedSettings = {
 
 export type ConnectSettings = {
   protected: ProtectedSettings;
-  harness: Harness;
+  /** A newer Connect may send an id this build does not know; see `isKnownHarness`. */
+  harness: string;
   /** Absent from Connect builds that predate harness availability. */
   harnesses?: HarnessOption[];
   /** Absent from Connect builds that predate it. */
@@ -67,6 +72,6 @@ export type SettingsPatch = {
 
 export type SessionResponse = {
   launched: boolean;
-  harness: Harness;
+  harness: string;
   error?: string;
 };

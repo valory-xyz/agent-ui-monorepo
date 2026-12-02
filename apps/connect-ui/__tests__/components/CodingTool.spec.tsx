@@ -97,20 +97,20 @@ describe('CodingTool', () => {
     expect(document.querySelector('.ant-select-item-option-disabled')).toBeNull();
   });
 
-  it('skips a harness this build has no name for', async () => {
-    const unknown = {
-      id: 'cursor_cli',
-      available: true,
-    } as unknown as HarnessOption;
-    const { container } = renderComponent({
-      ...settings,
-      harnesses: [...harnesses, unknown],
-    });
-    openDropdown(container);
+  it.each(['cursor_cli', 'constructor'])(
+    'skips %s, a harness this build has no name for',
+    async (id) => {
+      const unknown: HarnessOption = { id, available: true };
+      const { container } = renderComponent({
+        ...settings,
+        harnesses: [...harnesses, unknown],
+      });
+      openDropdown(container);
 
-    await waitFor(() => expect(optionLabels()).toHaveLength(5));
-    expect(optionLabels()).not.toContain('cursor_cli');
-  });
+      await waitFor(() => expect(optionLabels()).toHaveLength(5));
+      expect(optionLabels()).not.toContain(id);
+    },
+  );
 
   it.each([
     ['windows_unsupported', 'Not available on Windows yet'],

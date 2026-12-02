@@ -8,8 +8,10 @@ const HARNESS_LABELS: Record<Harness, string> = {
   ocb_cli: 'OCB CLI',
 };
 
-/** The display name, or undefined for an id this build does not know (a newer Connect). */
+/** Whether this build knows `id`; a newer Connect may send others. */
+export const isKnownHarness = (id: string): id is Harness =>
+  Object.prototype.hasOwnProperty.call(HARNESS_LABELS, id);
+
+/** The display name, or undefined for an id this build does not know. */
 export const harnessLabel = (id: string): string | undefined =>
-  Object.prototype.hasOwnProperty.call(HARNESS_LABELS, id)
-    ? HARNESS_LABELS[id as Harness]
-    : undefined;
+  isKnownHarness(id) ? HARNESS_LABELS[id] : undefined;

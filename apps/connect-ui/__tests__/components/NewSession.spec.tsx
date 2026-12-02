@@ -43,13 +43,16 @@ describe('NewSession', () => {
     ).toBeInTheDocument();
   });
 
-  it('falls back to a generic description for a coding tool this build cannot name', () => {
-    renderComponent('future_tool');
+  it.each(['future_tool', 'constructor'])(
+    'falls back to a generic description for %s, a coding tool this build cannot name',
+    (harness) => {
+      renderComponent(harness);
 
-    expect(
-      screen.getByText('Open your coding tool with your Connect agent ready to work.'),
-    ).toBeInTheDocument();
-  });
+      expect(
+        screen.getByText('Open your coding tool with your Connect agent ready to work.'),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('POSTs to /session on click and shows no error on a successful launch', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
