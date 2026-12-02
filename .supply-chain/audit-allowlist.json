@@ -9,5 +9,15 @@
     "added": "YYYY-MM-DD when the entry was added — REQUIRED",
     "review": "YYYY-MM-DD by which the entry must be re-evaluated — REQUIRED. An expired entry prints a CI warning but does not fail the job."
   },
-  "entries": []
+  "entries": [
+    {
+      "id": 1251043,
+      "ghsa": "GHSA-x8j4-g9rr-8j87",
+      "package": "react-router",
+      "severity": "high",
+      "reason": "ReDoS in matchPath/matchRoutes trailing-slash handling; the fix is react-router 7.18.3, a major upgrade out of scope for now. Not reachable: the only router import is agentsfun-ui's bare <BrowserRouter> (apps/agentsfun-ui/src/main.tsx), and no app renders <Routes>/useRoutes or calls matchPath/matchRoutes/useMatch, so route matching never runs. Re-check if any of those are added.",
+      "added": "2026-12-02",
+      "review": "2027-03-02"
+    }
+  ]
 }

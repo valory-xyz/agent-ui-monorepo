@@ -92,7 +92,7 @@ The full set is enumerated in [`.supply-chain/install-hooks.allowlist`](./.suppl
 
 **Repo-specific watches** (high-value attack targets in our tree):
 
-- [`react-router-dom`](https://www.npmjs.com/package/react-router-dom) — every app pulls it in. The transitive `@remix-run/router` line has historically generated advisories (most recently CVE-2026-22029, currently allowlisted because the affected Framework/Data/RSC modes are not used here). Scrutinize bumps.
+- [`react-router-dom`](https://www.npmjs.com/package/react-router-dom) — every app pulls it in. The `react-router` / `@remix-run/router` line has generated advisories; GHSA-x8j4-g9rr-8j87 (route-matching ReDoS, fixed only in v7) is allowlisted because no app runs route matching — only agentsfun-ui mounts a bare `BrowserRouter`. Scrutinize bumps, and re-check that entry before adding `Routes`, `useRoutes` or `matchPath`.
 - [`viem`](https://www.npmjs.com/package/viem) — EVM RPC client used in `babydegen-ui` for client-side withdrawal-address validation. Wallet/signing libraries are high-value targets; scrutinize bumps even more carefully than the rest of the tree.
 - [`styled-components`](https://www.npmjs.com/package/styled-components) — pinned at the old 5.x line. Its `babel-plugin-styled-components` transitive deps (`lodash`, `picomatch`) are the source of two allowlisted highs. A v6 migration is parked work; pinning lowers compromise risk because the version is older and well-vetted, but the transitive tree is harder to patch.
 - [`antd`](https://www.npmjs.com/package/antd) — large transitive surface (over 100 packages). Used by every app. Patch bumps tend to be small but should be reviewed for unexpected new transitive deps.
