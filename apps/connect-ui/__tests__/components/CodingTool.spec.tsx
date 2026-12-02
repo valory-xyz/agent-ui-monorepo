@@ -64,6 +64,13 @@ describe('CodingTool', () => {
     expect(screen.getByText('Claude Desktop')).toBeInTheDocument();
   });
 
+  it('shows a coding tool this build does not know as Connect names it, and saves nothing', () => {
+    const { container } = renderComponent({ ...settings, harness: 'future_tool' });
+
+    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent('future_tool');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('offers the harnesses the server lists, in its order', async () => {
     const { container } = renderComponent({
       ...settings,

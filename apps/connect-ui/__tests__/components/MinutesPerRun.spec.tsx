@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MinutesPerRun } from '../../src/components/MinutesPerRun/MinutesPerRun';
 
 const INVALID = 'Enter a whole number of minutes, 0 or more.';
+const FAILED_SAVE = { ok: false, status: 500, json: () => Promise.resolve({}) };
 
 const renderComponent = (minutes = 15) => {
   const queryClient = new QueryClient({
@@ -131,11 +132,7 @@ describe('MinutesPerRun', () => {
   });
 
   it('shows the error and reverts to the saved value when the save fails', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: () => Promise.resolve({}),
-    });
+    (global.fetch as jest.Mock).mockResolvedValue(FAILED_SAVE);
     renderComponent();
 
     enter('30');
@@ -145,11 +142,7 @@ describe('MinutesPerRun', () => {
   });
 
   it("clears a failed save's error once the user types again", async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: () => Promise.resolve({}),
-    });
+    (global.fetch as jest.Mock).mockResolvedValue(FAILED_SAVE);
     renderComponent();
 
     enter('30');
@@ -169,7 +162,7 @@ describe('MinutesPerRun', () => {
     // No second save can start while the first is in flight.
     expect(field()).toBeDisabled();
     rerenderWith(30);
-    fail({ ok: false, status: 500, json: () => Promise.resolve({}) });
+    fail(FAILED_SAVE);
     await waitFor(() => expect(screen.getByText('Failed to update settings.')).toBeInTheDocument());
     expect(field()).toBeEnabled();
 

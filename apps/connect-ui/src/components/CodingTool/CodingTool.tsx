@@ -25,11 +25,16 @@ const LEGACY_HARNESSES: HarnessOption[] = [
   { id: 'codex_cli', available: true },
 ];
 
+const isKnownReason = (reason: string): reason is HarnessUnavailableReason =>
+  Object.prototype.hasOwnProperty.call(UNAVAILABLE_TEXT, reason);
+
 const toOption = (option: HarnessOption) => {
   const label = harnessLabel(option.id);
   const reason = option.available
     ? undefined
-    : (UNAVAILABLE_TEXT[option.unavailable_reason] ?? UNAVAILABLE_FALLBACK);
+    : isKnownReason(option.unavailable_reason)
+      ? UNAVAILABLE_TEXT[option.unavailable_reason]
+      : UNAVAILABLE_FALLBACK;
   return {
     value: option.id,
     disabled: !option.available,
