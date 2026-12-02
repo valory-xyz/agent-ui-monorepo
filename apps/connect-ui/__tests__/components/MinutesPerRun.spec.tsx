@@ -159,7 +159,6 @@ describe('MinutesPerRun', () => {
 
     enter('20');
     await waitFor(() => expect(patchCalls()).toHaveLength(1));
-    // No second save can start while the first is in flight.
     expect(field()).toBeDisabled();
     rerenderWith(30);
     fail(FAILED_SAVE);

@@ -12,6 +12,5 @@ const HARNESS_LABELS: Record<Harness, string> = {
 export const isKnownHarness = (id: string): id is Harness =>
   Object.prototype.hasOwnProperty.call(HARNESS_LABELS, id);
 
-/** The display name, or undefined for an id this build does not know. */
 export const harnessLabel = (id: string): string | undefined =>
   isKnownHarness(id) ? HARNESS_LABELS[id] : undefined;
