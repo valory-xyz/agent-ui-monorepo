@@ -147,6 +147,10 @@ describe('CodingTool', () => {
       'a reason this build does not know',
       { id: 'ocb_cli', available: false, unavailable_reason: 'kernel_too_old' },
     ],
+    [
+      'a reason named like an Object.prototype key',
+      { id: 'ocb_cli', available: false, unavailable_reason: 'constructor' },
+    ],
   ])('still explains a disabled option with %s', async (_case, option) => {
     const { container } = renderComponent(withOcb(option as unknown as HarnessOption));
     openDropdown(container);

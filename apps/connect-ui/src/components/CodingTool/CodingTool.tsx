@@ -4,7 +4,7 @@ import styled from 'styled-components';
 import { harnessLabel, isKnownHarness } from '../../constants/harnesses';
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
-import { ConnectSettings, HarnessOption, HarnessUnavailableReason } from '../../types';
+import { ConnectSettings, Harness, HarnessOption, HarnessUnavailableReason } from '../../types';
 import { SettingsRow } from '../../ui/SettingsGroup';
 
 const UNAVAILABLE_TEXT: Record<HarnessUnavailableReason, string> = {
@@ -18,7 +18,7 @@ const UNAVAILABLE_FALLBACK = 'Not available here yet';
 
 // What a Connect build without `harnesses` offers: the four tools it knows,
 // all available, in the order this dropdown listed them before.
-const LEGACY_HARNESSES: HarnessOption[] = [
+const LEGACY_HARNESSES: { id: Harness; available: true }[] = [
   { id: 'claude_code_desktop', available: true },
   { id: 'claude_code_cli', available: true },
   { id: 'codex_desktop', available: true },
@@ -28,13 +28,12 @@ const LEGACY_HARNESSES: HarnessOption[] = [
 const isKnownReason = (reason: string): reason is HarnessUnavailableReason =>
   Object.prototype.hasOwnProperty.call(UNAVAILABLE_TEXT, reason);
 
+const unavailableText = (reason: string) =>
+  isKnownReason(reason) ? UNAVAILABLE_TEXT[reason] : UNAVAILABLE_FALLBACK;
+
 const toOption = (option: HarnessOption) => {
   const label = harnessLabel(option.id);
-  const reason = option.available
-    ? undefined
-    : isKnownReason(option.unavailable_reason)
-      ? UNAVAILABLE_TEXT[option.unavailable_reason]
-      : UNAVAILABLE_FALLBACK;
+  const reason = option.available ? undefined : unavailableText(option.unavailable_reason);
   return {
     value: option.id,
     disabled: !option.available,
