@@ -31,6 +31,10 @@ export const COLOR = {
   CARD_BORDER: '#DFE5EE',
   FIELD_BG: '#F4F7FA',
 
+  // New session button's dot
+  SESSION_DOT_START: '#B57BFF',
+  SESSION_DOT_END: '#4E5DE4',
+
   // Coding-tool select
   SELECT_BG: '#F2F4F9',
   SELECT_BG_HOVER: '#EDF2F7',
@@ -67,10 +71,6 @@ export const mainTheme: ThemeConfig = {
       // For "default" buttons
       colorText: COLOR.BLACK,
       colorBorder: COLOR.BORDER,
-    },
-    Divider: {
-      // Section separators — 1px, rgba(223, 230, 236, 1)
-      colorSplit: COLOR.BORDER,
     },
     Select: {
       controlHeight: 36,

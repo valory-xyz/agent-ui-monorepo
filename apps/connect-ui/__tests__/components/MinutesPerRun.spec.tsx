@@ -166,9 +166,12 @@ describe('MinutesPerRun', () => {
 
     enter('20');
     await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    // No second save can start while the first is in flight.
+    expect(field()).toBeDisabled();
     rerenderWith(30);
     fail({ ok: false, status: 500, json: () => Promise.resolve({}) });
     await waitFor(() => expect(screen.getByText('Failed to update settings.')).toBeInTheDocument());
+    expect(field()).toBeEnabled();
 
     expect(field()).toHaveValue('30');
     fireEvent.focus(field());

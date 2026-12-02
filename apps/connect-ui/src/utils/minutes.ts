@@ -1,4 +1,4 @@
-/** Whole minutes, 0 or more, up to the largest safe integer; anything else is null. */
+// Capped at the largest safe integer: a larger number can't be held, or sent back, exactly.
 export const parseMinutes = (text: string): number | null => {
   const trimmed = text.trim();
   if (!/^\d+$/.test(trimmed)) return null;

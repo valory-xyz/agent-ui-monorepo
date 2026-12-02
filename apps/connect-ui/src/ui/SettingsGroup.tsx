@@ -1,3 +1,4 @@
+import { Alert } from 'antd';
 import { ReactNode } from 'react';
 import styled from 'styled-components';
 
@@ -82,11 +83,21 @@ type SettingsRowProps = {
   description: string;
   /** The row's control, right-aligned. */
   control: ReactNode;
-  /** Full-width content under the row, e.g. an error. */
+  /** Full-width content under the row. */
   children?: ReactNode;
+  /** A failed action, shown as a dismissable alert under the row. */
+  error?: Error | null;
+  onErrorClose?: () => void;
 };
 
-export const SettingsRow = ({ title, description, control, children }: SettingsRowProps) => (
+export const SettingsRow = ({
+  title,
+  description,
+  control,
+  children,
+  error,
+  onErrorClose,
+}: SettingsRowProps) => (
   <Row>
     <RowMain>
       <RowText>
@@ -96,5 +107,8 @@ export const SettingsRow = ({ title, description, control, children }: SettingsR
       {control}
     </RowMain>
     {children}
+    {error && (
+      <Alert type="error" showIcon closable onClose={onErrorClose} message={error.message} />
+    )}
   </Row>
 );

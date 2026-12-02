@@ -1,4 +1,4 @@
-import { Alert, Input, Typography } from 'antd';
+import { Input, Typography } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 
@@ -81,9 +81,10 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
           onPressEnter={commit}
         />
       }
+      error={error}
+      onErrorClose={reset}
     >
       {invalid && <Typography.Text type="danger">{INVALID_MINUTES}</Typography.Text>}
-      {error && <Alert type="error" showIcon closable onClose={reset} message={error.message} />}
     </SettingsRow>
   );
 };

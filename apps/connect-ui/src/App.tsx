@@ -34,7 +34,6 @@ const Profile = () => {
       <NewSession harness={data.harness} />
       <SettingsGroup title="Settings">
         <CodingTool settings={data} />
-        {/* a Connect build without the setting gets no field rather than an error */}
         {data.minutes_per_run !== undefined && <MinutesPerRun minutes={data.minutes_per_run} />}
       </SettingsGroup>
     </Flex>

@@ -1,7 +1,8 @@
-import { Alert, Button } from 'antd';
+import { Button } from 'antd';
 import styled from 'styled-components';
 
 import { harnessLabel } from '../../constants/harnesses';
+import { COLOR } from '../../constants/theme';
 import { useNewSession } from '../../hooks/useNewSession';
 import { SettingsGroup, SettingsRow } from '../../ui/SettingsGroup';
 
@@ -10,7 +11,7 @@ const GradientDot = styled.span`
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #b57bff 0%, #4e5de4 100%);
+  background: linear-gradient(135deg, ${COLOR.SESSION_DOT_START} 0%, ${COLOR.SESSION_DOT_END} 100%);
   vertical-align: -2px;
 `;
 
@@ -43,9 +44,9 @@ export const NewSession = ({ harness }: NewSessionProps) => {
             New Connect Session
           </Button>
         }
-      >
-        {error && <Alert type="error" showIcon closable onClose={reset} message={error.message} />}
-      </SettingsRow>
+        error={error}
+        onErrorClose={reset}
+      />
     </SettingsGroup>
   );
 };

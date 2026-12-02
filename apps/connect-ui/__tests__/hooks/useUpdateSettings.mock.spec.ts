@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 
+import { UPDATE_FAILED } from '../../src/constants/messages';
 import { useUpdateSettings } from '../../src/hooks/useUpdateSettings';
+import { getMockSettings } from '../../src/mocks/mockSettings';
 
 jest.mock('@agent-ui-monorepo/util-functions', () => ({
   ...jest.requireActual('@agent-ui-monorepo/util-functions'),
@@ -47,11 +49,14 @@ describe('useUpdateSettings – dev mock mode', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('refuses minutes per run the server would refuse', async () => {
+  it('refuses minutes per run the server would refuse, keeping the saved value', async () => {
+    const before = getMockSettings().minutes_per_run;
     const { result } = renderHook(() => useUpdateSettings(), { wrapper: createWrapper() });
 
     result.current.mutate({ minutes_per_run: -1 });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error?.message).toBe(UPDATE_FAILED);
+    expect(getMockSettings().minutes_per_run).toBe(before);
   });
 });
