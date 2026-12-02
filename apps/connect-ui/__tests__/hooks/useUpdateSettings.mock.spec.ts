@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { UPDATE_FAILED } from '../../src/constants/messages';
 import { useUpdateSettings } from '../../src/hooks/useUpdateSettings';
 import { getMockSettings } from '../../src/mocks/mockSettings';
+import { parseMinutes, WholeMinutes } from '../../src/utils/minutes';
 
 jest.mock('@agent-ui-monorepo/util-functions', () => ({
   ...jest.requireActual('@agent-ui-monorepo/util-functions'),
@@ -43,7 +44,7 @@ describe('useUpdateSettings – dev mock mode', () => {
   it('applies minutes per run to the stateful mock', async () => {
     const { result } = renderHook(() => useUpdateSettings(), { wrapper: createWrapper() });
 
-    result.current.mutate({ minutes_per_run: 30 });
+    result.current.mutate({ minutes_per_run: parseMinutes('30')! });
 
     await waitFor(() => expect(result.current.data?.minutes_per_run).toBe(30));
     expect(global.fetch).not.toHaveBeenCalled();
@@ -53,7 +54,8 @@ describe('useUpdateSettings – dev mock mode', () => {
     const before = getMockSettings().minutes_per_run;
     const { result } = renderHook(() => useUpdateSettings(), { wrapper: createWrapper() });
 
-    result.current.mutate({ minutes_per_run: -1 });
+    // only a cast gets past parseMinutes: the mock still refuses as the server does
+    result.current.mutate({ minutes_per_run: -1 as WholeMinutes });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toBe(UPDATE_FAILED);

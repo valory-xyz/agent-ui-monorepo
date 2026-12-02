@@ -1,3 +1,5 @@
+import type { WholeMinutes } from './utils/minutes';
+
 /**
  * Shapes mirror pearl-connect's API (PR #7/#8 stack):
  * - GET /settings returns the canonical nested shape.
@@ -33,7 +35,8 @@ export type HarnessOption =
   | {
       id: string;
       available: false;
-      unavailable_reason: HarnessUnavailableReason;
+      /** A newer Connect may send one this build has no text for. */
+      unavailable_reason: string;
     };
 
 /** chain -> addresses the service safe may call in restricted mode */
@@ -67,7 +70,7 @@ export type SettingsPatch = {
     mode?: TransactionMode;
   };
   harness?: Harness;
-  minutes_per_run?: number;
+  minutes_per_run?: WholeMinutes;
 };
 
 export type SessionResponse = {
