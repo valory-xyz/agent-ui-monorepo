@@ -46,16 +46,21 @@ export const MinutesPerRun = ({ minutes }: MinutesPerRunProps) => {
     const parsed = parseMinutes(draft);
     if (parsed === null) {
       setInvalid(true);
-      setDraft(String(minutes));
+      setDraft(String(saved.current));
       return;
     }
     setInvalid(false);
     setDraft(String(parsed));
-    if (parsed === minutes) return;
+    // `saved`, not `minutes`: the prop lags a save until the settings refetch lands
+    if (parsed === saved.current) return;
     mutate(
       { minutes_per_run: parsed },
-      // `saved`, not `minutes`: a refetch during the save leaves this closure's `minutes` stale
-      { onError: () => setDraft(String(saved.current)) },
+      {
+        onSuccess: () => {
+          saved.current = parsed;
+        },
+        onError: () => setDraft(String(saved.current)),
+      },
     );
   };
 

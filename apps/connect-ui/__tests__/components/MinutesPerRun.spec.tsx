@@ -30,6 +30,9 @@ const enter = (value: string) => {
 const patchCalls = () =>
   (global.fetch as jest.Mock).mock.calls.filter(([, init]) => init?.method === 'PATCH');
 
+/** Let a save, had one been started, reach fetch. */
+const flushPendingSave = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 describe('MinutesPerRun', () => {
   beforeEach(() => {
     global.fetch = jest.fn().mockResolvedValue({
@@ -77,7 +80,7 @@ describe('MinutesPerRun', () => {
 
     // the blur that follows Enter saves nothing more
     fireEvent.blur(field());
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flushPendingSave();
     expect(patchCalls()).toHaveLength(1);
   });
 
@@ -116,22 +119,33 @@ describe('MinutesPerRun', () => {
 
     enter('015');
 
-    // let a mutation, had one been started, reach fetch
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flushPendingSave();
     expect(patchCalls()).toHaveLength(0);
     expect(field()).toHaveValue('15');
   });
 
-  it('saves nothing when a focused, untouched field loses focus after a change elsewhere', async () => {
+  it('shows a value changed elsewhere in an idle field, saving nothing', async () => {
     const { rerenderWith } = renderComponent();
 
     fireEvent.focus(field());
     rerenderWith(30);
     fireEvent.blur(field());
 
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flushPendingSave();
     expect(field()).toHaveValue('30');
     expect(patchCalls()).toHaveLength(0);
+  });
+
+  it('saves the old value typed back before the refetch lands, the prop still stale', async () => {
+    renderComponent(15);
+
+    enter('20');
+    await waitFor(() => expect(patchCalls()).toHaveLength(1));
+    await waitFor(() => expect(field()).not.toBeDisabled());
+    enter('15');
+
+    await waitFor(() => expect(patchCalls()).toHaveLength(2));
+    expect(JSON.parse(patchCalls()[1][1].body)).toEqual({ minutes_per_run: 15 });
   });
 
   it('shows the error and reverts to the saved value when the save fails', async () => {
@@ -171,7 +185,7 @@ describe('MinutesPerRun', () => {
     expect(field()).toHaveValue('30');
     fireEvent.focus(field());
     fireEvent.blur(field());
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await flushPendingSave();
     expect(patchCalls()).toHaveLength(1);
   });
 
