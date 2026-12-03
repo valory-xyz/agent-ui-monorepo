@@ -11,11 +11,7 @@ import type { WholeMinutes } from './utils/minutes';
 
 export type TransactionMode = 'restricted' | 'unrestricted';
 
-/**
- * Which harness the server opens the workspace session in. The server keeps
- * the canonical list and rejects anything else, so this union must match
- * pearl-connect's `HARNESSES` (connect/settings.py).
- */
+/** The harness ids this build knows; the server refuses any other in PATCH /settings. */
 export type Harness =
   | 'claude_code_cli'
   | 'claude_code_desktop'
@@ -35,7 +31,7 @@ export type HarnessOption =
   | {
       id: string;
       available: false;
-      /** A newer Connect may send one this build has no text for. */
+      /** See `UNAVAILABLE_FALLBACK` in CodingTool. */
       unavailable_reason: string;
     };
 
