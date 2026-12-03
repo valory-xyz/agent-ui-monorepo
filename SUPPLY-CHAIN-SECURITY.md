@@ -92,9 +92,9 @@ The full set is enumerated in [`.supply-chain/install-hooks.allowlist`](./.suppl
 
 **Repo-specific watches** (high-value attack targets in our tree):
 
-- [`react-router-dom`](https://www.npmjs.com/package/react-router-dom) — every app pulls it in. The transitive `@remix-run/router` line has historically generated advisories (most recently CVE-2026-22029, currently allowlisted because the affected Framework/Data/RSC modes are not used here). Scrutinize bumps.
+- [`react-router-dom`](https://www.npmjs.com/package/react-router-dom) — every app pulls it in. The `react-router` / `@remix-run/router` line has generated advisories; GHSA-x8j4-g9rr-8j87 is allowlisted, see `.supply-chain/audit-allowlist.json` for why. Scrutinize bumps.
 - [`viem`](https://www.npmjs.com/package/viem) — EVM RPC client used in `babydegen-ui` for client-side withdrawal-address validation. Wallet/signing libraries are high-value targets; scrutinize bumps even more carefully than the rest of the tree.
-- [`styled-components`](https://www.npmjs.com/package/styled-components) — pinned at the old 5.x line. Its `babel-plugin-styled-components` transitive deps (`lodash`, `picomatch`) are the source of two allowlisted highs. A v6 migration is parked work; pinning lowers compromise risk because the version is older and well-vetted, but the transitive tree is harder to patch.
+- [`styled-components`](https://www.npmjs.com/package/styled-components) — pinned at the old 5.x line. Its `babel-plugin-styled-components` transitive deps (`lodash`, `picomatch`) had high advisories, now cleared by exact-pinned `resolutions` in `package.json`. A v6 migration is parked work; pinning lowers compromise risk because the version is older and well-vetted, but the transitive tree is harder to patch.
 - [`antd`](https://www.npmjs.com/package/antd) — large transitive surface (over 100 packages). Used by every app. Patch bumps tend to be small but should be reviewed for unexpected new transitive deps.
 - [`vite`](https://www.npmjs.com/package/vite) + [`@vitejs/plugin-react`](https://www.npmjs.com/package/@vitejs/plugin-react) — build-time plugins execute arbitrary code during `vite build`. A compromised version can rewrite emitted bundles. Build-time exposure is exactly the install-hook attack class, but at a higher level.
 - [`@nx/*`](https://www.npmjs.com/package/nx) — monorepo tooling. Pinned at 21.1.3 / 21.2.0. Its `post-install` hook + plugin model means compromise here would run during every `yarn install` and every `nx ...` invocation.
@@ -298,8 +298,8 @@ This file lands as part of Phase 2 of the supply-chain hardening plan. Items her
 - [ ] **Weekly cron audit** with Slack/Issue failure notification. Tracked under the supply-chain plan's Phase 3.4.
 - [x] **Code scanning** via GitHub CodeQL (default setup).
 - [ ] **Strip tildes (`~`)** on the remaining `@swc-node/register`, `@swc/cli`, `@swc/core`, `@swc/helpers`, `jsdom`, `typescript` entries. Plan 1.2 was scoped to carets only; tildes carry the same patch-bump-on-clean-install risk.
-- [ ] Migrate `styled-components` 5.3.6 → 6.x to clear the allowlisted `babel-plugin-styled-components` transitives (`lodash`, `picomatch`). Major-version migration; non-trivial.
-- [ ] Bump `react-router-dom` 6.29.0 → 6.30.2+ to clear the allowlisted `@remix-run/router` advisory. Patch bump within v6, low risk.
+- [ ] Migrate `styled-components` 5.3.6 → 6.x, so its `babel-plugin-styled-components` transitives (`lodash`, `picomatch`) no longer need `resolutions` overrides. Major-version migration; non-trivial.
+- [ ] Migrate `react-router-dom` 6.x → 7.x to clear the allowlisted GHSA-x8j4-g9rr-8j87 (fixed only in v7). Major-version migration.
 
 ## References
 

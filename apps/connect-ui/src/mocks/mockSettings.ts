@@ -1,3 +1,4 @@
+import { UPDATE_FAILED } from '../constants/messages';
 import {
   ConnectSettings,
   HarnessOption,
@@ -5,6 +6,7 @@ import {
   SessionResponse,
   SettingsPatch,
 } from '../types';
+import { parseMinutes } from '../utils/minutes';
 
 // The three states "OCB CLI" can be in; swap one into the mock state below to
 // see it. It ships as model_unavailable until its chat mechs are confirmed.
@@ -42,6 +44,7 @@ const mockSettingsState: Required<ConnectSettings> = {
     { id: 'codex_cli', available: true },
     MOCK_OCB_OPTIONS.model_unavailable,
   ],
+  minutes_per_run: 15,
 };
 
 export const getMockSettings = (): ConnectSettings => ({
@@ -51,12 +54,18 @@ export const getMockSettings = (): ConnectSettings => ({
   },
   harness: mockSettingsState.harness,
   harnesses: mockSettingsState.harnesses.map((option) => ({ ...option })),
+  minutes_per_run: mockSettingsState.minutes_per_run,
 });
 
 // Stateful so changes survive the query invalidation refetch in mock mode.
 export const applyMockSettingsPatch = (patch: SettingsPatch): ConnectSettings => {
   if (patch.harness) mockSettingsState.harness = patch.harness;
   if (patch.protected?.mode) mockSettingsState.protected.mode = patch.protected.mode;
+  if (patch.minutes_per_run !== undefined) {
+    // as the server, which answers 422 to anything else
+    if (parseMinutes(String(patch.minutes_per_run)) === null) throw new Error(UPDATE_FAILED);
+    mockSettingsState.minutes_per_run = patch.minutes_per_run;
+  }
   return getMockSettings();
 };
 

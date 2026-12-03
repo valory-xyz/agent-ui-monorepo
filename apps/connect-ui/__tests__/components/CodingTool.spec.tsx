@@ -60,8 +60,14 @@ describe('CodingTool', () => {
     renderComponent();
 
     expect(screen.getByText('Coding tool')).toBeInTheDocument();
-    expect(screen.getByText('Choose where you run your Connect agent.')).toBeInTheDocument();
+    expect(screen.getByText('Where Connect sessions open.')).toBeInTheDocument();
     expect(screen.getByText('Claude Desktop')).toBeInTheDocument();
+  });
+
+  it('shows a coding tool this build does not know as Connect names it', () => {
+    const { container } = renderComponent({ ...settings, harness: 'future_tool' });
+
+    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent('future_tool');
   });
 
   it('offers the harnesses the server lists, in its order', async () => {
@@ -97,20 +103,20 @@ describe('CodingTool', () => {
     expect(document.querySelector('.ant-select-item-option-disabled')).toBeNull();
   });
 
-  it('skips a harness this build has no name for', async () => {
-    const unknown = {
-      id: 'cursor_cli',
-      available: true,
-    } as unknown as HarnessOption;
-    const { container } = renderComponent({
-      ...settings,
-      harnesses: [...harnesses, unknown],
-    });
-    openDropdown(container);
+  it.each(['cursor_cli', 'constructor'])(
+    'skips %s, a harness this build has no name for',
+    async (id) => {
+      const unknown: HarnessOption = { id, available: true };
+      const { container } = renderComponent({
+        ...settings,
+        harnesses: [...harnesses, unknown],
+      });
+      openDropdown(container);
 
-    await waitFor(() => expect(optionLabels()).toHaveLength(5));
-    expect(optionLabels()).not.toContain('cursor_cli');
-  });
+      await waitFor(() => expect(optionLabels()).toHaveLength(5));
+      expect(optionLabels()).not.toContain(id);
+    },
+  );
 
   it.each([
     ['windows_unsupported', 'Not available on Windows yet'],
@@ -139,6 +145,10 @@ describe('CodingTool', () => {
     [
       'a reason this build does not know',
       { id: 'ocb_cli', available: false, unavailable_reason: 'kernel_too_old' },
+    ],
+    [
+      'a reason named like an Object.prototype key',
+      { id: 'ocb_cli', available: false, unavailable_reason: 'constructor' },
     ],
   ])('still explains a disabled option with %s', async (_case, option) => {
     const { container } = renderComponent(withOcb(option as unknown as HarnessOption));

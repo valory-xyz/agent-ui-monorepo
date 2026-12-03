@@ -1,20 +1,12 @@
-import { Alert, Flex, Select, Typography } from 'antd';
+import { Flex, Select, Typography } from 'antd';
 import styled from 'styled-components';
 
+import { harnessLabel, isKnownHarness } from '../../constants/harnesses';
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
 import { ConnectSettings, Harness, HarnessOption, HarnessUnavailableReason } from '../../types';
-import { Section } from '../../ui/Section';
-
-// The server owns which harnesses exist and their order (GET /settings
-// `harnesses`); this only names them. An id missing here is skipped.
-const HARNESS_LABELS: Record<Harness, string> = {
-  claude_code_desktop: 'Claude Desktop',
-  claude_code_cli: 'Claude Code CLI',
-  codex_desktop: 'Codex Desktop',
-  codex_cli: 'Codex CLI',
-  ocb_cli: 'OCB CLI',
-};
+import { SettingsRow } from '../../ui/SettingsGroup';
+import { hasKey } from '../../utils/hasKey';
 
 const UNAVAILABLE_TEXT: Record<HarnessUnavailableReason, string> = {
   windows_unsupported: 'Not available on Windows yet',
@@ -27,18 +19,19 @@ const UNAVAILABLE_FALLBACK = 'Not available here yet';
 
 // What a Connect build without `harnesses` offers: the four tools it knows,
 // all available, in the order this dropdown listed them before.
-const LEGACY_HARNESSES: HarnessOption[] = [
+const LEGACY_HARNESSES: { id: Harness; available: true }[] = [
   { id: 'claude_code_desktop', available: true },
   { id: 'claude_code_cli', available: true },
   { id: 'codex_desktop', available: true },
   { id: 'codex_cli', available: true },
 ];
 
+const unavailableText = (reason: string) =>
+  hasKey(UNAVAILABLE_TEXT, reason) ? UNAVAILABLE_TEXT[reason] : UNAVAILABLE_FALLBACK;
+
 const toOption = (option: HarnessOption) => {
-  const label = HARNESS_LABELS[option.id];
-  const reason = option.available
-    ? undefined
-    : (UNAVAILABLE_TEXT[option.unavailable_reason] ?? UNAVAILABLE_FALLBACK);
+  const label = harnessLabel(option.id);
+  const reason = option.available ? undefined : unavailableText(option.unavailable_reason);
   return {
     value: option.id,
     disabled: !option.available,
@@ -57,7 +50,7 @@ const toOption = (option: HarnessOption) => {
 
 // Filled, rounded gray control per Figma — no border, subtle gray fill that
 // darkens on hover, 36px tall (Select `controlHeight` token in theme.ts).
-const StyledSelect = styled(Select<Harness>)`
+const StyledSelect = styled(Select<string>)`
   width: max-content;
 
   .ant-select-selector {
@@ -89,23 +82,25 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
   // for it (only the `protected` object is password-gated).
   const { mutate, isPending, error, reset } = useUpdateSettings();
   const options = (settings.harnesses ?? LEGACY_HARNESSES)
-    .filter(({ id }) => Object.prototype.hasOwnProperty.call(HARNESS_LABELS, id))
+    .filter(({ id }) => isKnownHarness(id))
     .map(toOption);
 
   return (
-    <Section title="Coding tool" description="Choose where you run your Connect agent.">
-      <Flex vertical align="flex-start" gap={12}>
+    <SettingsRow
+      title="Coding tool"
+      description="Where Connect sessions open."
+      control={
         <StyledSelect
           variant="filled"
           value={settings.harness}
           options={options}
           loading={isPending}
-          onChange={(value) => mutate({ harness: value })}
+          onChange={(value) => isKnownHarness(value) && mutate({ harness: value })}
           popupMatchSelectWidth={false}
           popupClassName="connect-harness-popup"
         />
-        {error && <Alert type="error" showIcon closable onClose={reset} message={error.message} />}
-      </Flex>
-    </Section>
+      }
+      failure={{ error, onClose: reset }}
+    />
   );
 };

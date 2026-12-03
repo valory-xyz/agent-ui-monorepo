@@ -1,3 +1,5 @@
+import type { WholeMinutes } from './utils/minutes';
+
 /**
  * Shapes mirror pearl-connect's API (PR #7/#8 stack):
  * - GET /settings returns the canonical nested shape.
@@ -9,11 +11,7 @@
 
 export type TransactionMode = 'restricted' | 'unrestricted';
 
-/**
- * Which harness the server opens the workspace session in. The server keeps
- * the canonical list and rejects anything else, so this union must match
- * pearl-connect's `HARNESSES` (connect/settings.py).
- */
+/** The harness ids this build knows; the server refuses any other in PATCH /settings. */
 export type Harness =
   | 'claude_code_cli'
   | 'claude_code_desktop'
@@ -29,8 +27,13 @@ export type HarnessUnavailableReason = 'windows_unsupported' | 'model_unavailabl
  * reason comes with, and only with, an unavailable harness.
  */
 export type HarnessOption =
-  | { id: Harness; available: true }
-  | { id: Harness; available: false; unavailable_reason: HarnessUnavailableReason };
+  | { id: string; available: true }
+  | {
+      id: string;
+      available: false;
+      /** See `UNAVAILABLE_FALLBACK` in CodingTool. */
+      unavailable_reason: string;
+    };
 
 /** chain -> addresses the service safe may call in restricted mode */
 export type Whitelist = Record<string, string[]>;
@@ -43,9 +46,12 @@ export type ProtectedSettings = {
 
 export type ConnectSettings = {
   protected: ProtectedSettings;
-  harness: Harness;
+  /** A newer Connect may send an id this build does not know; see `isKnownHarness`. */
+  harness: string;
   /** Absent from Connect builds that predate harness availability. */
   harnesses?: HarnessOption[];
+  /** Absent from Connect builds that predate it. */
+  minutes_per_run?: number;
 };
 
 /**
@@ -60,10 +66,11 @@ export type SettingsPatch = {
     mode?: TransactionMode;
   };
   harness?: Harness;
+  minutes_per_run?: WholeMinutes;
 };
 
 export type SessionResponse = {
   launched: boolean;
-  harness: Harness;
+  harness: string;
   error?: string;
 };

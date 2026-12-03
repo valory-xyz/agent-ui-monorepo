@@ -2,10 +2,9 @@ import { LOCAL } from '@agent-ui-monorepo/util-constants-and-types';
 import { delay, devMock } from '@agent-ui-monorepo/util-functions';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { UPDATE_FAILED } from '../constants/messages';
 import { applyMockSettingsPatch } from '../mocks/mockSettings';
 import { ConnectSettings, SettingsPatch } from '../types';
-
-const UPDATE_FAILED = 'Failed to update settings.';
 
 export const useUpdateSettings = () => {
   const queryClient = useQueryClient();
