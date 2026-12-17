@@ -121,6 +121,7 @@ describe('CodingTool', () => {
   it.each([
     ['windows_unsupported', 'Not available on Windows yet'],
     ['model_unavailable', 'Not available on this chain yet'],
+    ['bubblewrap_missing', 'Install bubblewrap to use on Linux'],
   ] as const)(
     'shows OCB CLI disabled with its reason when %s',
     async (unavailable_reason, text) => {
@@ -139,6 +140,24 @@ describe('CodingTool', () => {
       expect(global.fetch).not.toHaveBeenCalled();
     },
   );
+
+  it('shows Claude Code CLI selected and OCB CLI explained when a saved OCB CLI lacks bubblewrap', async () => {
+    // Connect answers with its default tool while the saved OCB CLI is unavailable
+    const { container } = renderComponent({
+      ...withOcb({ id: 'ocb_cli', available: false, unavailable_reason: 'bubblewrap_missing' }),
+      harness: 'claude_code_cli',
+    });
+
+    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent(
+      'Claude Code CLI',
+    );
+
+    openDropdown(container);
+    const reason = await screen.findByText('Install bubblewrap to use on Linux');
+    const option = reason.closest('.ant-select-item-option');
+    expect(option).toHaveClass('ant-select-item-option-disabled');
+    expect(option).toHaveTextContent('OCB CLI');
+  });
 
   it.each([
     ['no reason', { id: 'ocb_cli', available: false }],
