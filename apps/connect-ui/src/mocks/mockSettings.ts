@@ -8,7 +8,7 @@ import {
 } from '../types';
 import { parseMinutes } from '../utils/minutes';
 
-// The three states "OCB CLI" can be in; swap one into the mock state below to
+// The states "OCB CLI" can be in; swap one into the mock state below to
 // see it. It ships as model_unavailable until its chat mechs are confirmed.
 export const MOCK_OCB_OPTIONS: Record<'available' | HarnessUnavailableReason, HarnessOption> = {
   available: { id: 'ocb_cli', available: true },
@@ -21,6 +21,11 @@ export const MOCK_OCB_OPTIONS: Record<'available' | HarnessUnavailableReason, Ha
     id: 'ocb_cli',
     available: false,
     unavailable_reason: 'model_unavailable',
+  },
+  bubblewrap_missing: {
+    id: 'ocb_cli',
+    available: false,
+    unavailable_reason: 'bubblewrap_missing',
   },
 };
 
