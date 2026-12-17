@@ -11,6 +11,7 @@ import { hasKey } from '../../utils/hasKey';
 const UNAVAILABLE_TEXT: Record<HarnessUnavailableReason, string> = {
   windows_unsupported: 'Not available on Windows yet',
   model_unavailable: 'Not available on this chain yet',
+  bubblewrap_missing: 'Install bubblewrap to use on Linux',
 };
 
 // For a reason this build has no text for (a newer Connect), or none at all:
