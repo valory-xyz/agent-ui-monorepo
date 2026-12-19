@@ -118,6 +118,8 @@
     "**/nx/minimatch": "9.0.9",
     "**/@nx/devkit/minimatch": "9.0.9",
     "**/@nx/jest/minimatch": "9.0.9",
-    "**/@nx/react/minimatch": "9.0.9"
+    "**/@nx/react/minimatch": "9.0.9",
+    "**/vitest/vite": "7.3.8",
+    "**/vite-node/vite": "7.3.8"
   }
 }
