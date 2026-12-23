@@ -47,6 +47,15 @@ describe('ViewChats', () => {
     expect(screen.getByText('bold text')).toBeTruthy();
   });
 
+  it('renders raw HTML in string text as elements, decoding entities', () => {
+    const htmlChat: EachChat = {
+      text: 'Before <span data-testid="raw-html">Fish &amp; chips</span>',
+      type: 'agent',
+    };
+    render(<ViewChats chats={[htmlChat]} agentType="modius" size="small" />);
+    expect(screen.getByTestId('raw-html').textContent).toBe('Fish & chips');
+  });
+
   it('renders system chat without a logo', () => {
     render(<ViewChats chats={[systemChat]} agentType="modius" size="small" />);
     expect(screen.queryByRole('img')).toBeNull();
