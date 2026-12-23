@@ -118,6 +118,7 @@
     "**/nx/minimatch": "9.0.9",
     "**/@nx/devkit/minimatch": "9.0.9",
     "**/@nx/jest/minimatch": "9.0.9",
-    "**/@nx/react/minimatch": "9.0.9"
+    "**/@nx/react/minimatch": "9.0.9",
+    "hast-util-raw": "9.2.0"
   }
 }
