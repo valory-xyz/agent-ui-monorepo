@@ -47,13 +47,15 @@ describe('ViewChats', () => {
     expect(screen.getByText('bold text')).toBeTruthy();
   });
 
-  it('renders raw HTML in string text as elements, decoding entities', () => {
+  it('renders a raw HTML block as elements, decoding entities', () => {
+    // An HTML block (not inline HTML) reaches rehype-raw as one raw node, so
+    // the HTML parser, not the markdown parser, decodes its entities.
     const htmlChat: EachChat = {
-      text: 'Before <span data-testid="raw-html">Fish &amp; chips</span>',
+      text: '<div data-testid="raw-html-block">Fish &amp; chips &lt;b&gt;</div>',
       type: 'agent',
     };
     render(<ViewChats chats={[htmlChat]} agentType="modius" size="small" />);
-    expect(screen.getByTestId('raw-html').textContent).toBe('Fish & chips');
+    expect(screen.getByTestId('raw-html-block').textContent).toBe('Fish & chips <b>');
   });
 
   it('renders system chat without a logo', () => {
