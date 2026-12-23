@@ -48,8 +48,7 @@ describe('ViewChats', () => {
   });
 
   it('renders a raw HTML block as elements, decoding entities', () => {
-    // An HTML block (not inline HTML) reaches rehype-raw as one raw node, so
-    // the HTML parser, not the markdown parser, decodes its entities.
+    // An HTML block, unlike inline HTML, is parsed by parse5, so parse5 decodes its entities.
     const htmlChat: EachChat = {
       text: '<div data-testid="raw-html-block">Fish &amp; chips &lt;b&gt;</div>',
       type: 'agent',
