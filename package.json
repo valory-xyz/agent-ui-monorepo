@@ -119,6 +119,8 @@
     "**/@nx/devkit/minimatch": "9.0.9",
     "**/@nx/jest/minimatch": "9.0.9",
     "**/@nx/react/minimatch": "9.0.9",
-    "es-toolkit": "1.53.1"
+    "es-toolkit": "1.53.1",
+    "hast-util-raw": "9.2.0",
+    "parse5": "8.1.1"
   }
 }
