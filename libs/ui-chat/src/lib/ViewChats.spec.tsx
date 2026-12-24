@@ -57,6 +57,15 @@ describe('ViewChats', () => {
     expect(screen.getByTestId('raw-html-block').textContent).toBe('Fish & chips <b>');
   });
 
+  it('keeps a trailing "<" in an unclosed raw HTML block', () => {
+    const htmlChat: EachChat = {
+      text: '<div data-testid="raw-html-trailing">profit 3 <',
+      type: 'agent',
+    };
+    render(<ViewChats chats={[htmlChat]} agentType="modius" size="small" />);
+    expect(screen.getByTestId('raw-html-trailing').textContent).toBe('profit 3 <');
+  });
+
   it('renders system chat without a logo', () => {
     render(<ViewChats chats={[systemChat]} agentType="modius" size="small" />);
     expect(screen.queryByRole('img')).toBeNull();
