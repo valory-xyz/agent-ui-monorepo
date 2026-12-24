@@ -7767,10 +7767,10 @@ hast-util-parse-selector@^4.0.0:
   dependencies:
     "@types/hast" "^3.0.0"
 
-hast-util-raw@9.2.0, hast-util-raw@^9.0.0:
-  version "9.2.0"
-  resolved "https://registry.yarnpkg.com/hast-util-raw/-/hast-util-raw-9.2.0.tgz#074f4c4ad9afa24ad6bc10abc1628b97a5dbc91a"
-  integrity sha512-1zVq3M9AlZiBZ4mlMPnLtkK2rdd+I8VhmFLNLb//XJm6xA2AVH2tz19EHy25RgRWut6z6FpTARAs7P8rnmRJUQ==
+hast-util-raw@9.2.2, hast-util-raw@^9.0.0:
+  version "9.2.2"
+  resolved "https://registry.yarnpkg.com/hast-util-raw/-/hast-util-raw-9.2.2.tgz#890c6efd191f5e1441887c4ca2fee98fd8b7718c"
+  integrity sha512-JAT3l8Hv/HxrKo/6IyR5kz/5HYgrBHgT7NNTqFEQS+zngD8qVprN746bvWw2CdfIArPQBqJzCxMuJ5W7uCNd/g==
   dependencies:
     "@types/hast" "^3.0.0"
     "@types/unist" "^3.0.0"
@@ -7779,7 +7779,7 @@ hast-util-raw@9.2.0, hast-util-raw@^9.0.0:
     hast-util-to-parse5 "^8.0.0"
     html-void-elements "^3.0.0"
     mdast-util-to-hast "^13.0.0"
-    parse5 "^8.0.0"
+    parse5 "^8.1.0"
     unist-util-position "^5.0.0"
     unist-util-visit "^5.0.0"
     vfile "^6.0.0"
@@ -10712,7 +10712,7 @@ parse-passwd@^1.0.0:
   resolved "https://registry.yarnpkg.com/parse-passwd/-/parse-passwd-1.0.0.tgz#6d5b934a456993b23d37f40a382d6f1666a8e5c6"
   integrity sha512-1Y1A//QUXEZK7YKz+rD9WydcE1+EuPr6ZBgKecAB8tmoW6UFv0NREVJe1p+jRxtThkcbbKkfwIbWJe/IeE6m2Q==
 
-parse5@8.1.1, parse5@^7.0.0, parse5@^7.1.1, parse5@^7.1.2, parse5@^8.0.0:
+parse5@8.1.1, parse5@^7.0.0, parse5@^7.1.1, parse5@^7.1.2, parse5@^8.1.0:
   version "8.1.1"
   resolved "https://registry.yarnpkg.com/parse5/-/parse5-8.1.1.tgz#d73eb52282024c921e9c5a19b870f53492e631b2"
   integrity sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==
