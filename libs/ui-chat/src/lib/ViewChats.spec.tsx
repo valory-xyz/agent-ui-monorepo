@@ -47,6 +47,25 @@ describe('ViewChats', () => {
     expect(screen.getByText('bold text')).toBeTruthy();
   });
 
+  it('renders a raw HTML block as elements, decoding entities', () => {
+    // A whole HTML block is one raw node, so parse5 decodes its entities, not the markdown parser.
+    const htmlChat: EachChat = {
+      text: '<div data-testid="raw-html-block">Fish &amp; chips &lt;b&gt;</div>',
+      type: 'agent',
+    };
+    render(<ViewChats chats={[htmlChat]} agentType="modius" size="small" />);
+    expect(screen.getByTestId('raw-html-block').textContent).toBe('Fish & chips <b>');
+  });
+
+  it('keeps a trailing "<" in an unclosed raw HTML block', () => {
+    const htmlChat: EachChat = {
+      text: '<div data-testid="raw-html-trailing">profit 3 <',
+      type: 'agent',
+    };
+    render(<ViewChats chats={[htmlChat]} agentType="modius" size="small" />);
+    expect(screen.getByTestId('raw-html-trailing').textContent).toBe('profit 3 <');
+  });
+
   it('renders system chat without a logo', () => {
     render(<ViewChats chats={[systemChat]} agentType="modius" size="small" />);
     expect(screen.queryByRole('img')).toBeNull();
