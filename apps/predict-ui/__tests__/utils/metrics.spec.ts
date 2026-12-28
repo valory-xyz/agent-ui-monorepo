@@ -12,8 +12,6 @@ describe('isKnown', () => {
 });
 
 describe('isPolystratMetricsUnavailable', () => {
-  afterEach(() => jest.resetModules());
-
   it.each([
     ['Polystrat', true, false, true],
     ['Polystrat', true, true, false],

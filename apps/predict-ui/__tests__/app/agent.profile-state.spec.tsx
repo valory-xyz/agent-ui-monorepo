@@ -336,6 +336,17 @@ describe('Agent profile state', () => {
     expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
   });
 
+  it('asks again after 30 seconds when only the performance request fails', async () => {
+    responses['/agent/performance'] = FAILS;
+    await renderPage();
+    await advance(ALL_RETRIES);
+    expectState(ERROR);
+
+    responses['/agent/performance'] = mockPerformance;
+    await advance(THIRTY_SECONDS);
+    expectState(FULL);
+  });
+
   describe('withdrawal result', () => {
     const fill = { token_id: '0xdef', shares_sold: 1, fill_price: 0.5, ts: 1 };
     const status = (mode: WithdrawalMode, fills: WithdrawalFill[] = []): WithdrawalStatus => ({
@@ -549,7 +560,6 @@ describe('Agent profile state', () => {
       ['a sale the user has not seen', 1, status('complete', [fill, fill]), 1],
       ['a sale the user has not seen', 2, status('complete', [fill, fill]), 1],
       ['no result the user had seen', 1, status('errored', [fill]), 0],
-      ['no second failure', 1, status('errored'), 0],
     ])(
       'shows %s after closing the error of %i failed request(s)',
       async (_, failures, later, alerts) => {
@@ -565,6 +575,51 @@ describe('Agent profile state', () => {
         expect(screen.queryAllByText('Withdrawal complete!')).toHaveLength(alerts);
       },
     );
+
+    it.each<[WithdrawalMode, string]>([
+      ['errored', 'Partial withdrawal completed'],
+      ['complete', 'Withdrawal complete!'],
+    ])('shows a new %s result equal to the one before a closed error', async (mode, title) => {
+      await renderAndRequestWithdrawal(status(mode, [fill]));
+      closeAlert();
+      responses['/withdrawal'] = FAILS;
+      await requestWithdrawal();
+      closeAlert();
+      responses['/withdrawal'] = status('selling');
+      await advance(THIRTY_SECONDS);
+      expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+      responses['/withdrawal'] = status(mode, [fill]);
+      await advance(FIVE_SECONDS);
+
+      expect(screen.getByText(title)).toBeInTheDocument();
+    });
+
+    it('keeps a result closed that was closed while a failed request was pending', async () => {
+      const failRetry = await holdRetryAfterPartialResult();
+      responses['/withdrawal'] = status('complete', [fill]);
+      await advance(THIRTY_SECONDS);
+      expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
+      closeAlert();
+      await failRetry();
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+      closeAlert();
+      await advance(THIRTY_SECONDS);
+
+      expect(screen.queryByText('Withdrawal complete!')).toBeNull();
+    });
+
+    it('does not show a closed result while a failed request is retried', async () => {
+      await renderAndRequestWithdrawal(status('complete', [fill]));
+      closeAlert();
+      responses['POST'] = FAILS;
+      await requestWithdrawal();
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+      responses['POST'] = new Promise(jest.fn());
+      await requestWithdrawal();
+
+      expect(screen.queryByText('Withdrawal complete!')).toBeNull();
+      expect(withdrawButton()).toHaveClass('ant-btn-loading');
+    });
 
     it('shows the error of a new request after a closed one', async () => {
       await renderAndRequestWithdrawal(status('errored', [fill]));

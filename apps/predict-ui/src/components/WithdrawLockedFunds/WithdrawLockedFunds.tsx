@@ -1,7 +1,7 @@
 import { InfoCircleOutlined, LoadingOutlined } from '@ant-design/icons';
 import { Alert as AntdAlert, Button, Flex, Spin, Tooltip, Typography } from 'antd';
 import { Info, TriangleAlert, X } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from 'styled-components';
 
 import { COLOR } from '../../constants/theme';
@@ -227,10 +227,19 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
   const isFailedResult = mode === 'errored' && !hasSold;
   const resultKey = getResultKey(data);
   const seenResultKey = useRef(resultKey);
+  const hasClosedRequestError = useRef(false);
+
+  // The request had started a withdrawal after all, so its result is a new one.
+  useEffect(() => {
+    if (!isRunningMode(mode) || !hasClosedRequestError.current) return;
+    hasClosedRequestError.current = false;
+    setDismissedResultKey(null);
+  }, [mode]);
 
   const handleInitiate = useCallback(async () => {
-    // On a retry, the earlier request's error may cover a result the user has not seen.
-    if (!isError) seenResultKey.current = resultKey;
+    // The earlier request's error may cover a result the user has not seen, or has closed.
+    if (isError) setDismissedResultKey(resultKey);
+    else seenResultKey.current = resultKey;
     try {
       await initiateWithdraw();
     } catch {
@@ -243,7 +252,9 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
   const handleDismiss = useCallback(() => {
     // A request error can cover a newer result, which closing the error must not close.
     const isCoveringResult = isError && !isFailedResult;
-    setDismissedResultKey(isCoveringResult ? seenResultKey.current : resultKey);
+    if (!isCoveringResult) seenResultKey.current = resultKey;
+    setDismissedResultKey(seenResultKey.current);
+    hasClosedRequestError.current = isError;
     clearError();
   }, [isError, isFailedResult, resultKey, clearError]);
 
