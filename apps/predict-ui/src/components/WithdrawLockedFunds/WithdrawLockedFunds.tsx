@@ -226,10 +226,11 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
   const hasSold = !!data?.fills.length;
   const isFailedResult = mode === 'errored' && !hasSold;
   const resultKey = getResultKey(data);
-  const requestedResultKey = useRef(resultKey);
+  const seenResultKey = useRef(resultKey);
 
   const handleInitiate = useCallback(async () => {
-    requestedResultKey.current = resultKey;
+    // On a retry, the earlier request's error may cover a result the user has not seen.
+    if (!isError) seenResultKey.current = resultKey;
     try {
       await initiateWithdraw();
     } catch {
@@ -237,12 +238,12 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
     }
     // Only now: until the request settles, the closed result would look like its answer.
     setDismissedResultKey(null);
-  }, [initiateWithdraw, resultKey]);
+  }, [initiateWithdraw, isError, resultKey]);
 
   const handleDismiss = useCallback(() => {
     // A request error can cover a newer result, which closing the error must not close.
     const isCoveringResult = isError && !isFailedResult;
-    setDismissedResultKey(isCoveringResult ? requestedResultKey.current : resultKey);
+    setDismissedResultKey(isCoveringResult ? seenResultKey.current : resultKey);
     clearError();
   }, [isError, isFailedResult, resultKey, clearError]);
 

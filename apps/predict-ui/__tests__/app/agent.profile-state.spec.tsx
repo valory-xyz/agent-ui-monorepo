@@ -546,20 +546,36 @@ describe('Agent profile state', () => {
     });
 
     it.each([
-      ['a sale the user has not seen', status('complete', [fill, fill]), 1],
-      ['no result the user had seen', status('errored', [fill]), 0],
-      ['no second failure', status('errored'), 0],
-    ])('shows %s after a request error is closed', async (_, later, alerts) => {
+      ['a sale the user has not seen', 1, status('complete', [fill, fill]), 1],
+      ['a sale the user has not seen', 2, status('complete', [fill, fill]), 1],
+      ['no result the user had seen', 1, status('errored', [fill]), 0],
+      ['no second failure', 1, status('errored'), 0],
+    ])(
+      'shows %s after closing the error of %i failed request(s)',
+      async (_, failures, later, alerts) => {
+        await renderAndRequestWithdrawal(status('errored', [fill]));
+        responses['/withdrawal'] = later;
+        responses['POST'] = FAILS;
+        for (let i = 0; i < failures; i++) await requestWithdrawal();
+        expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+        closeAlert();
+        await advance(THIRTY_SECONDS);
+
+        expect(screen.queryAllByRole('alert')).toHaveLength(alerts);
+        expect(screen.queryAllByText('Withdrawal complete!')).toHaveLength(alerts);
+      },
+    );
+
+    it('shows the error of a new request after a closed one', async () => {
       await renderAndRequestWithdrawal(status('errored', [fill]));
-      responses['/withdrawal'] = later;
+      responses['/withdrawal'] = status('errored');
       responses['POST'] = FAILS;
       await requestWithdrawal();
-      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
       closeAlert();
       await advance(THIRTY_SECONDS);
+      await requestWithdrawal();
 
-      expect(screen.queryAllByRole('alert')).toHaveLength(alerts);
-      expect(screen.queryAllByText('Withdrawal complete!')).toHaveLength(alerts);
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
     });
 
     it('does not bring the error back once the sale that followed it is done', async () => {
