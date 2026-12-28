@@ -2,12 +2,6 @@ import { renderHook } from '@testing-library/react';
 
 import { useWithdrawLockedFunds } from '../../src/hooks/useWithdrawLockedFunds';
 
-type MutationConfig = {
-  mutationFn: () => Promise<unknown>;
-  onSuccess: (data: unknown) => void;
-  onError: (error: unknown) => void;
-};
-
 type QueryConfig = {
   enabled: boolean;
   queryFn: () => Promise<unknown>;
@@ -17,16 +11,14 @@ type QueryConfig = {
 
 const mockUseMutation = jest.fn();
 const mockUseQuery = jest.fn();
-const mockSetQueryData = jest.fn();
 const mockRefetchQueries = jest.fn();
 const mockQueryClient = {
-  setQueryData: mockSetQueryData,
   refetchQueries: mockRefetchQueries,
   isMutating: () => 0,
 };
 
 jest.mock('@tanstack/react-query', () => ({
-  useMutation: (config: MutationConfig) => mockUseMutation(config),
+  useMutation: () => mockUseMutation(),
   useQuery: (config: QueryConfig) => mockUseQuery(config),
   useQueryClient: () => mockQueryClient,
 }));

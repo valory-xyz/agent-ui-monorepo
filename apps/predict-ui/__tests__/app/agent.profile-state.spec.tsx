@@ -235,6 +235,7 @@ describe('Agent profile state', () => {
         await advance(2000);
 
         expectState(ERROR);
+        expect(screen.getByText(/strategy/i)).toBeInTheDocument();
         expectUsableWithdrawCard();
         expect(screen.queryAllByText('Created:')).toHaveLength(path === '/agent/details' ? 0 : 1);
       },
@@ -542,6 +543,23 @@ describe('Agent profile state', () => {
 
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
       expect(withdrawButton()).toBeEnabled();
+    });
+
+    it.each([
+      ['a sale the user has not seen', status('complete', [fill, fill]), 1],
+      ['no result the user had seen', status('errored', [fill]), 0],
+      ['no second failure', status('errored'), 0],
+    ])('shows %s after a request error is closed', async (_, later, alerts) => {
+      await renderAndRequestWithdrawal(status('errored', [fill]));
+      responses['/withdrawal'] = later;
+      responses['POST'] = FAILS;
+      await requestWithdrawal();
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+      closeAlert();
+      await advance(THIRTY_SECONDS);
+
+      expect(screen.queryAllByRole('alert')).toHaveLength(alerts);
+      expect(screen.queryAllByText('Withdrawal complete!')).toHaveLength(alerts);
     });
 
     it('does not bring the error back once the sale that followed it is done', async () => {

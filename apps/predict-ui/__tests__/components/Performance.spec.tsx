@@ -20,6 +20,8 @@ const mockPerformance: PerformanceWithMetrics = {
   },
 };
 
+const metricCell = (label: string) => screen.getByText(label).closest('.ant-col');
+
 describe('AgentPerformance', () => {
   it('renders the "Performance" heading', () => {
     render(<AgentPerformance performance={mockPerformance} />);
@@ -45,7 +47,7 @@ describe('AgentPerformance', () => {
   it('renders prediction_accuracy as percentage', () => {
     render(<AgentPerformance performance={mockPerformance} />);
     // 0.53 → "53.00%"
-    expect(screen.getByText('53.00%')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '53.00%' })).toBeInTheDocument();
   });
 
   it('shows text variant message when prediction_accuracy is null', () => {
@@ -80,8 +82,8 @@ describe('AgentPerformance', () => {
       ...mockPerformance,
       currency: 'XYZ' as unknown as PerformanceWithMetrics['currency'],
     };
-    expect(() => render(<AgentPerformance performance={perf} />)).not.toThrow();
-    expect(screen.getByText('Performance')).toBeInTheDocument();
+    render(<AgentPerformance performance={perf} />);
+    expect(metricCell('All time funds used')).toHaveTextContent('$20.55');
   });
 
   const renderWithMetrics = (metrics: Partial<PerformanceWithMetrics['metrics']>) =>
@@ -90,24 +92,21 @@ describe('AgentPerformance', () => {
         performance={{ ...mockPerformance, metrics: { ...mockPerformance.metrics, ...metrics } }}
       />,
     );
-  const metricCell = (label: string) => screen.getByText(label).closest('.ant-col');
 
-  it.each([
+  describe.each([
     ['All time funds used', 'all_time_funds_used'],
     ['All time profit', 'all_time_profit'],
     ['Funds locked in markets', 'funds_locked_in_markets'],
     ['Available funds', 'available_funds'],
-  ])('shows "n/a" for a missing "%s" and "$0" for a real zero', (label, key) => {
-    const { unmount } = renderWithMetrics({ [key]: null });
-    expect(metricCell(label)).toHaveTextContent('n/a');
-    unmount();
-
-    const { unmount: unmountUndefined } = renderWithMetrics({ [key]: undefined });
-    expect(metricCell(label)).toHaveTextContent('n/a');
-    unmountUndefined();
-
-    renderWithMetrics({ [key]: 0 });
-    expect(metricCell(label)).toHaveTextContent('$0');
+  ])('%s', (label, key) => {
+    it.each([
+      [null, 'n/a'],
+      [undefined, 'n/a'],
+      [0, '$0'],
+    ])('shows %s as "%s"', (value, text) => {
+      renderWithMetrics({ [key]: value });
+      expect(metricCell(label)).toHaveTextContent(text);
+    });
   });
 
   it.each([
@@ -125,7 +124,9 @@ describe('AgentPerformance', () => {
   it('handles missing stats', () => {
     render(<AgentPerformance performance={{ ...mockPerformance, stats: {} }} />);
     expect(metricCell('Predictions made')).toHaveTextContent('n/a');
-    expect(screen.getByText('Will appear with the first resolved market.')).toBeInTheDocument();
+    const fallback = 'Will appear with the first resolved market.';
+    expect(screen.getByText(fallback)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: fallback })).toBeNull();
   });
 
   it('renders with all zero metric values', () => {

@@ -12,7 +12,7 @@ import { REACT_QUERY_KEYS } from '../constants/reactQueryKeys';
 import { mockAgentDetails } from '../mocks/mockAgentDetails';
 import { mockPerformance } from '../mocks/mockPerformance';
 import { AgentDetailsResponse, AgentMetricsResponse, Profile, RequestState } from '../types';
-import { isKnown } from '../utils/metrics';
+import { isKnown, isPolystratMetricsUnavailable } from '../utils/metrics';
 
 const detailsQuery = queryOptions({
   queryKey: [REACT_QUERY_KEYS.AGENT_DETAILS],
@@ -74,9 +74,12 @@ const getProfile = (queryClient: QueryClient): Profile => {
 
 export const useAgentDetails = () => {
   const queryClient = useQueryClient();
+  const getAgentDetailsState = () =>
+    getRequestState(queryClient.getQueryState(detailsQuery.queryKey));
+  const getPageState = () =>
+    isPolystratMetricsUnavailable ? getAgentDetailsState() : getProfile(queryClient).state;
   const sharedOptions = {
-    refetchInterval: () =>
-      getProfile(queryClient).state === 'error' ? THIRTY_SECONDS : FIVE_MINUTES,
+    refetchInterval: () => (getPageState() === 'error' ? THIRTY_SECONDS : FIVE_MINUTES),
     retry: 5,
     retryDelay: exponentialBackoffDelay,
     // The profile is read from the cache, so every change must re-render.
@@ -88,6 +91,6 @@ export const useAgentDetails = () => {
 
   return {
     ...getProfile(queryClient),
-    agentDetailsState: getRequestState(queryClient.getQueryState(detailsQuery.queryKey)),
+    agentDetailsState: getAgentDetailsState(),
   };
 };

@@ -14,10 +14,10 @@ import { Strategy } from '../components/Strategy';
 import { TradeHistory } from '../components/TradeHistory/TradeHistory';
 import { Card } from '../components/ui/Card';
 import { WithdrawLockedFunds } from '../components/WithdrawLockedFunds';
-import { ARE_POLYSTRAT_METRICS_AVAILABLE } from '../constants/featureFlags';
 import { useAgentDetails } from '../hooks/useAgentDetails';
 import { AgentDetailsResponse, MetricValue } from '../types';
 import { isPolystratAgent } from '../utils/agentMap';
+import { isPolystratMetricsUnavailable } from '../utils/metrics';
 
 const AgentContent = styled.div`
   display: flex;
@@ -116,8 +116,6 @@ const AgentLayout = ({
     </Flex>
   );
 };
-
-const isPolystratMetricsUnavailable = isPolystratAgent && !ARE_POLYSTRAT_METRICS_AVAILABLE;
 
 export const Agent = () => {
   const { data, state, agentDetailsState } = useAgentDetails();

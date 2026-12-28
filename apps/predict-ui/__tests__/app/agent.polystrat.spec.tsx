@@ -5,6 +5,8 @@ import { createElement } from 'react';
 
 import { Agent } from '../../src/app/agent';
 import { useAgentDetails } from '../../src/hooks/useAgentDetails';
+import { mockAgentDetails } from '../../src/mocks/mockAgentDetails';
+import { mockPerformance } from '../../src/mocks/mockPerformance';
 
 jest.mock('../../src/utils/agentMap', () => ({
   agentType: 'polystrat_trader',
@@ -26,31 +28,13 @@ const createWrapper = () => {
     createElement(QueryClientProvider, { client: queryClient }, children);
 };
 
-const mockAgentDetails = {
-  id: '0xabc',
-  created_at: '2024-01-01T00:00:00Z',
-  last_active_at: '2024-06-01T00:00:00Z',
-};
-
 const mockUseAgentDetails = (
   details: ReturnType<typeof useAgentDetails> = {
     state: 'full',
     agentDetailsState: 'loaded',
     data: {
       agentDetails: mockAgentDetails,
-      performance: {
-        agent_id: '0xabc',
-        window: 'lifetime',
-        currency: 'USD',
-        metrics: {
-          all_time_funds_used: 20,
-          all_time_profit: 2,
-          funds_locked_in_markets: 0.1,
-          available_funds: 10,
-          roi: 0.1,
-        },
-        stats: { predictions_made: 100, prediction_accuracy: 0.5 },
-      },
+      performance: mockPerformance,
     },
   },
 ) => jest.mocked(useAgentDetails).mockReturnValue(details);

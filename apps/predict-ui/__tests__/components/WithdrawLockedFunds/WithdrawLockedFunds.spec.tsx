@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { WithdrawLockedFunds } from '../../../src/components/WithdrawLockedFunds';
 import { useWithdrawLockedFunds } from '../../../src/hooks/useWithdrawLockedFunds';
-import { WithdrawalFill, WithdrawalStatus } from '../../../src/types';
+import { RunningWithdrawalMode, WithdrawalFill, WithdrawalStatus } from '../../../src/types';
 import { closeAlert } from '../../mocks/closeAlert';
 
 const fakeFill: WithdrawalFill = {
@@ -163,6 +163,7 @@ describe('WithdrawLockedFunds', () => {
           'Withdrawal requested. Waiting for the agent to complete its current actions...',
         ),
       ).toBeInTheDocument();
+      expect(screen.getByText('~$120.32')).toBeInTheDocument();
       expect(container.querySelector('.ant-spin')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: /sell positions and withdraw/i })).toBeNull();
     });
@@ -179,6 +180,17 @@ describe('WithdrawLockedFunds', () => {
       expect(
         screen.getByText('Withdrawal initiated. Selling open positions...'),
       ).toBeInTheDocument();
+      expect(screen.getByText('~$120.32')).toBeInTheDocument();
+    });
+
+    it.each<[RunningWithdrawalMode, RegExp]>([
+      ['armed', /Withdrawal requested/],
+      ['selling', /Selling open positions/],
+    ])('shows a withdrawal seen as %s before a request error', (mode, text) => {
+      mockHook({ isError: true, data: buildStatus({ mode }) });
+      renderCard();
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByText('Withdrawal failed')).toBeNull();
     });
   });
 
@@ -204,10 +216,7 @@ describe('WithdrawLockedFunds', () => {
 
   describe('result changes', () => {
     const showResult = (status: Partial<WithdrawalStatus>) =>
-      mockHook({
-        data: buildStatus(status),
-        initiateWithdraw: jest.fn().mockResolvedValue(undefined),
-      });
+      mockHook({ data: buildStatus(status) });
     // A new element each time: React skips a re-render with the same one.
     const card = () => <WithdrawLockedFunds lockedAmount={120.32} marketName="Polymarket" />;
     const stuck = (ts: number) => ({ token_id: '0xdef', shares_remaining: 1, reason: 'x', ts });

@@ -1,7 +1,7 @@
 import { InfoCircleOutlined, LoadingOutlined } from '@ant-design/icons';
 import { Alert as AntdAlert, Button, Flex, Spin, Tooltip, Typography } from 'antd';
 import { Info, TriangleAlert, X } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import styled from 'styled-components';
 
 import { COLOR } from '../../constants/theme';
@@ -224,9 +224,12 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
 
   const mode = data?.mode;
   const hasSold = !!data?.fills.length;
+  const isFailedResult = mode === 'errored' && !hasSold;
   const resultKey = getResultKey(data);
+  const requestedResultKey = useRef(resultKey);
 
   const handleInitiate = useCallback(async () => {
+    requestedResultKey.current = resultKey;
     try {
       await initiateWithdraw();
     } catch {
@@ -234,12 +237,14 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
     }
     // Only now: until the request settles, the closed result would look like its answer.
     setDismissedResultKey(null);
-  }, [initiateWithdraw]);
+  }, [initiateWithdraw, resultKey]);
 
   const handleDismiss = useCallback(() => {
-    setDismissedResultKey(resultKey);
+    // A request error can cover a newer result, which closing the error must not close.
+    const isCoveringResult = isError && !isFailedResult;
+    setDismissedResultKey(isCoveringResult ? requestedResultKey.current : resultKey);
     clearError();
-  }, [resultKey, clearError]);
+  }, [isError, isFailedResult, resultKey, clearError]);
 
   const renderBody = () => {
     // A partial sweep ends in mode=errored but with at least one filled position.
@@ -253,7 +258,7 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
 
     if (dismissedResultKey !== resultKey) {
       // A failed request outranks an earlier result, which must not look like its answer.
-      if (isError || (mode === 'errored' && !hasSold)) {
+      if (isError || isFailedResult) {
         return (
           <ErrorBody
             amount={lockedAmount}
