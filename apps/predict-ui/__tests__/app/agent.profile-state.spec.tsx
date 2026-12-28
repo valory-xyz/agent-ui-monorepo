@@ -569,19 +569,21 @@ describe('Agent profile state', () => {
     it.each<[WithdrawalMode, string]>([
       ['errored', 'Partial withdrawal completed'],
       ['complete', 'Withdrawal complete!'],
-    ])('shows a new %s result equal to the one before a closed error', async (mode, title) => {
+    ])('shows each new %s result equal to the one before a closed error', async (mode, title) => {
       await renderAndRequestWithdrawal(status(mode, [fill]));
-      closeAlert();
-      responses['/withdrawal'] = FAILS;
-      await requestWithdrawal();
-      closeAlert();
-      responses['/withdrawal'] = status('selling');
-      await advance(THIRTY_SECONDS);
-      expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
-      responses['/withdrawal'] = status(mode, [fill]);
-      await advance(FIVE_SECONDS);
+      for (let lostReplies = 0; lostReplies < 2; lostReplies++) {
+        closeAlert();
+        responses['/withdrawal'] = FAILS;
+        await requestWithdrawal();
+        closeAlert();
+        responses['/withdrawal'] = status('selling');
+        await advance(THIRTY_SECONDS);
+        expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+        responses['/withdrawal'] = status(mode, [fill]);
+        await advance(FIVE_SECONDS);
 
-      expect(screen.getByText(title)).toBeInTheDocument();
+        expect(screen.getByText(title)).toBeInTheDocument();
+      }
     });
 
     it.each([
