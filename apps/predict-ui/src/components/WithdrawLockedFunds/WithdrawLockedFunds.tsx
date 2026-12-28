@@ -229,7 +229,7 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
   const resultKey = getResultKey(data);
   const seenResultKey = useRef(resultKey);
 
-  // The result of the withdrawal it started is a new one, even if it equals the closed one.
+  // If a failed request did start a withdrawal, its result is new even when it equals the closed one.
   useEffect(() => {
     if (hasStartedDespiteError) setDismissedResultKey(null);
   }, [hasStartedDespiteError]);

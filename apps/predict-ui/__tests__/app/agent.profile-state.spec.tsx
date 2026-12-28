@@ -353,8 +353,7 @@ describe('Agent profile state', () => {
       await renderPage();
       await requestWithdrawal();
     };
-    const holdRetryAfterPartialResult = async () => {
-      await renderAndRequestWithdrawal(status('errored', [fill]));
+    const holdRequest = async () => {
       let failRequest: () => void = jest.fn();
       responses['POST'] = new Promise((_, reject) => {
         failRequest = () => reject(new Error('timeout'));
@@ -364,6 +363,10 @@ describe('Agent profile state', () => {
         failRequest();
         await advance(100);
       };
+    };
+    const holdRetryAfterPartialResult = async () => {
+      await renderAndRequestWithdrawal(status('errored', [fill]));
+      return holdRequest();
     };
 
     it('stays while status requests fail, then shows a later sale', async () => {
@@ -566,24 +569,53 @@ describe('Agent profile state', () => {
       },
     );
 
-    it.each<[WithdrawalMode, string]>([
-      ['errored', 'Partial withdrawal completed'],
-      ['complete', 'Withdrawal complete!'],
-    ])('shows each new %s result equal to the one before a closed error', async (mode, title) => {
-      await renderAndRequestWithdrawal(status(mode, [fill]));
-      for (let lostReplies = 0; lostReplies < 2; lostReplies++) {
-        closeAlert();
-        responses['/withdrawal'] = FAILS;
-        await requestWithdrawal();
-        closeAlert();
+    it.each<[WithdrawalMode, WithdrawalMode, RegExp, string]>([
+      ['errored', 'armed', /Withdrawal requested/, 'Partial withdrawal completed'],
+      ['errored', 'selling', /Selling open positions/, 'Partial withdrawal completed'],
+      ['complete', 'armed', /Withdrawal requested/, 'Withdrawal complete!'],
+      ['complete', 'selling', /Selling open positions/, 'Withdrawal complete!'],
+    ])(
+      'shows each new %s result equal to the closed one, first seen %s',
+      async (mode, started, text, title) => {
+        await renderAndRequestWithdrawal(status(mode, [fill]));
+        for (let lostReplies = 0; lostReplies < 2; lostReplies++) {
+          closeAlert();
+          responses['/withdrawal'] = FAILS;
+          await requestWithdrawal();
+          closeAlert();
+          responses['/withdrawal'] = status(started);
+          await advance(THIRTY_SECONDS);
+          expect(screen.getByText(text)).toBeInTheDocument();
+          responses['/withdrawal'] = status(mode, [fill]);
+          await advance(FIVE_SECONDS);
+
+          expect(screen.getByText(title)).toBeInTheDocument();
+        }
+      },
+    );
+
+    it('shows the result of a retry whose reply was lost like that of the first request', async () => {
+      const expectNewPartialResult = async () => {
         responses['/withdrawal'] = status('selling');
         await advance(THIRTY_SECONDS);
         expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
-        responses['/withdrawal'] = status(mode, [fill]);
+        responses['/withdrawal'] = status('errored', [fill]);
         await advance(FIVE_SECONDS);
+        expect(screen.getByText('Partial withdrawal completed')).toBeInTheDocument();
+      };
+      await renderAndRequestWithdrawal(status('errored', [fill]));
+      closeAlert();
+      responses['/withdrawal'] = FAILS;
+      await requestWithdrawal();
+      const failRetry = await holdRequest();
+      await expectNewPartialResult();
+      closeAlert();
+      responses['/withdrawal'] = FAILS;
+      await failRetry();
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+      closeAlert();
 
-        expect(screen.getByText(title)).toBeInTheDocument();
-      }
+      await expectNewPartialResult();
     });
 
     it.each([

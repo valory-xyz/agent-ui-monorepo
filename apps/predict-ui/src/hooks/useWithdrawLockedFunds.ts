@@ -82,6 +82,7 @@ export const useWithdrawLockedFunds = () => {
       // The agent may have started despite a lost reply, which an earlier status request may miss.
       await queryClient.cancelQueries({ queryKey: WITHDRAW_STATUS_KEY });
       isAwaitingStatusAfterFailure.current = true;
+      setHasStartedDespiteError(false);
       queryClient.invalidateQueries({ queryKey: WITHDRAW_STATUS_KEY });
     },
     onSettled: () => setIsStatusEnabled(true),
@@ -90,7 +91,6 @@ export const useWithdrawLockedFunds = () => {
   const initiateWithdraw = useCallback(async () => {
     resetMutation();
     hasRunSinceRequest.current = false;
-    setHasStartedDespiteError(false);
     await mutateAsync();
   }, [mutateAsync, resetMutation]);
 
@@ -109,10 +109,11 @@ export const useWithdrawLockedFunds = () => {
   const previousResultKey = useRef('');
   useEffect(() => {
     if (!mode) return;
-    if (isRunningMode(mode)) hasRunSinceRequest.current = true;
-    // A run seen only later is the agent's own re-check, not this request's.
-    if (isAwaitingStatusAfterFailure.current && isRunningMode(mode))
-      setHasStartedDespiteError(true);
+    if (isRunningMode(mode)) {
+      hasRunSinceRequest.current = true;
+      // A run seen only later is the agent's own re-check, not this request's.
+      if (isAwaitingStatusAfterFailure.current) setHasStartedDespiteError(true);
+    }
     const isOutdated = isAwaitingStatusAfterFailure.current
       ? hasRunSinceRequest.current
       : resultKey !== previousResultKey.current;
