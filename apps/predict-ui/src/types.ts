@@ -37,7 +37,13 @@ export type AgentMetricsResponse = {
   };
 };
 
-export type ProfileState = 'loading' | 'error' | 'waiting' | 'full';
+export type RequestState = 'loading' | 'error' | 'loaded';
+
+type ProfileData = { agentDetails?: AgentDetailsResponse; performance?: AgentMetricsResponse };
+
+export type Profile =
+  | { state: 'loading' | 'error' | 'waiting'; data: ProfileData }
+  | { state: 'full'; data: ProfileData & { performance: AgentMetricsResponse } };
 
 export type PredictionStatus = 'pending' | 'won' | 'lost' | 'invalid';
 

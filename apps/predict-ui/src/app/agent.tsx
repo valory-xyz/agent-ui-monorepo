@@ -120,15 +120,15 @@ const AgentLayout = ({
 const isPolystratMetricsUnavailable = isPolystratAgent && !ARE_POLYSTRAT_METRICS_AVAILABLE;
 
 export const Agent = () => {
-  const { data, state, isAgentDetailsLoading, isAgentDetailsError } = useAgentDetails();
-  const { agentDetails, performance } = data;
+  const { data, state, agentDetailsState } = useAgentDetails();
+  const { agentDetails } = data;
 
   // In the metrics-unavailable state the page must not depend on
   // /agent/performance (its subgraph isn't indexed yet and may error), so gate
   // on the agent-details query alone and render the card regardless.
   if (isPolystratMetricsUnavailable) {
-    if (isAgentDetailsLoading) return <AgentLoader />;
-    if (isAgentDetailsError) return <AgentError />;
+    if (agentDetailsState === 'loading') return <AgentLoader />;
+    if (agentDetailsState === 'error') return <AgentError />;
     if (!agentDetails) return <AgentNotFound />;
 
     return (
@@ -141,18 +141,17 @@ export const Agent = () => {
   if (state === 'loading') return <AgentLoader />;
 
   // One shared layout keeps a withdrawal in progress mounted across state changes.
-  const isFull = state === 'full';
   return (
     <AgentLayout
       agentDetails={agentDetails}
-      hideMissingDates={!isFull}
-      lockedAmount={isFull ? performance?.metrics.funds_locked_in_markets : undefined}
+      hideMissingDates={state !== 'full'}
+      lockedAmount={state === 'full' ? data.performance.metrics.funds_locked_in_markets : undefined}
     >
       {state === 'error' && <LoadingFailed />}
       {state === 'waiting' && <MetricsWaiting />}
-      {isFull && performance && (
+      {state === 'full' && (
         <>
-          <AgentPerformance performance={performance} />
+          <AgentPerformance performance={data.performance} />
           <Leaderboard />
           <ProfitOverTime />
           <TradeHistory />

@@ -20,7 +20,6 @@ const getDescription = (marketName: string, amount: MetricValue) =>
     ? `Closes all open positions on ${marketName} and returns the funds to your agent wallet. Required to fully withdraw your funds from the agent.`
     : `Sell all existing positions on ${marketName} and transfer back to your agent wallet. This action is recommended before initiating the withdrawal process on Pearl.`;
 
-// An unknown amount can't gate the initiate button, so it stays enabled.
 const isInitiateDisabled = (amount: MetricValue) => isKnown(amount) && amount <= 0;
 
 const INITIATE_LABEL = 'Sell positions and withdraw';
@@ -186,10 +185,7 @@ const PartialBody = ({ amount, isLoading, onRetry, onDismiss }: PartialBodyProps
         </span>
       }
     />
-    {isKnown(amount) && <OpenPositionsValue amount={amount} />}
-    <InitiateButton onClick={onRetry} loading={isLoading} disabled={isInitiateDisabled(amount)}>
-      {INITIATE_LABEL}
-    </InitiateButton>
+    <InitiateBody amount={amount} isLoading={isLoading} onInitiate={onRetry} />
   </>
 );
 
@@ -210,48 +206,46 @@ const ErrorBody = ({ amount, isLoading, onRetry, onDismiss }: ErrorBodyProps) =>
       onClose={onDismiss}
       message={<span style={{ fontWeight: 500 }}>Withdrawal failed</span>}
     />
-    {isKnown(amount) && <OpenPositionsValue amount={amount} />}
-    <InitiateButton onClick={onRetry} loading={isLoading} disabled={isInitiateDisabled(amount)}>
-      {INITIATE_LABEL}
-    </InitiateButton>
+    <InitiateBody amount={amount} isLoading={isLoading} onInitiate={onRetry} />
   </>
 );
 
 type WithdrawLockedFundsProps = {
   /** Estimated USD value of currently locked positions; empty when unknown. */
-  lockedAmount?: MetricValue;
+  lockedAmount: MetricValue;
   /** Display name of the prediction market the agent trades on (e.g. "Polymarket"). */
   marketName: string;
 };
 
 export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLockedFundsProps) => {
   const { isLoading, isError, data, initiateWithdraw } = useWithdrawLockedFunds();
-  const [dismissedResult, setDismissedResult] = useState<string | null>(null);
+  const [dismissedResultKey, setDismissedResultKey] = useState<string | null>(null);
 
   const mode = data?.mode;
   const hasSold = !!data?.fills.length;
-  // Errors are left out: a retry that ends the same way only renews their timestamps.
-  const result = `${mode}:${data?.fills.length}`;
+  // Errors are left out: the agent's own re-check only renews their timestamps.
+  const resultKey = `${mode}:${data?.fills.length}`;
 
   const handleInitiate = useCallback(async () => {
-    setDismissedResult(null);
     try {
       await initiateWithdraw();
     } catch {
       // surfaced via isError; intentionally swallowed to keep the UI in error state
     }
+    // Only now: until the request settles, the closed result would look like its answer.
+    setDismissedResultKey(null);
   }, [initiateWithdraw]);
 
   const handleDismiss = useCallback(() => {
-    setDismissedResult(result);
-  }, [result]);
+    setDismissedResultKey(resultKey);
+  }, [resultKey]);
 
   const renderBody = () => {
     // A partial sweep ends in mode=errored but with at least one filled position.
     // The UX is reframed as "completed with caveats" rather than a hard failure.
     const isPartial = mode === 'errored' && hasSold;
 
-    if (dismissedResult !== result) {
+    if (dismissedResultKey !== resultKey) {
       // A failed request comes first: an earlier result must not look like its answer.
       if (isError || (mode === 'errored' && !hasSold)) {
         return (

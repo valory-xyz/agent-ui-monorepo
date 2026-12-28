@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 
 import { useAgentDetails } from '../../src/hooks/useAgentDetails';
@@ -95,5 +95,41 @@ describe('useAgentDetails', () => {
     // data.agentDetails remains undefined on failure; retry logic delays error state
     await waitFor(() => expect(result.current.data.agentDetails).toBeUndefined());
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/agent/details'));
+  });
+
+  describe('agentDetailsState', () => {
+    const ALL_RETRIES = 32_000;
+    const PENDING = new Promise(jest.fn());
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const settle = async (details: unknown, performance: unknown) => {
+      (global.fetch as jest.Mock).mockImplementation((url: string) =>
+        Promise.resolve(url.includes('/agent/details') ? details : performance),
+      );
+      const { result } = renderHook(() => useAgentDetails(), { wrapper: createWrapper() });
+      await act(() => jest.advanceTimersByTimeAsync(ALL_RETRIES));
+      return result.current;
+    };
+    const answer = (body: unknown) => ({ ok: true, json: () => Promise.resolve(body) });
+
+    it('is loading while the details request is pending', async () => {
+      const { agentDetailsState } = await settle(PENDING, answer(mockPerformanceData));
+      expect(agentDetailsState).toBe('loading');
+    });
+
+    it('is error once the details request failed after its retries', async () => {
+      const { agentDetailsState } = await settle({ ok: false }, answer(mockPerformanceData));
+      expect(agentDetailsState).toBe('error');
+    });
+
+    it('is loaded even when the performance request failed', async () => {
+      const { agentDetailsState, state } = await settle(answer(mockAgentDetailsData), {
+        ok: false,
+      });
+      expect(agentDetailsState).toBe('loaded');
+      expect(state).toBe('error');
+    });
   });
 });

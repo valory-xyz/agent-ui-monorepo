@@ -13,7 +13,6 @@ type PlaceholderCardProps = {
   children?: ReactNode;
 };
 
-/** Stands in for the metric sections while they have nothing to show. */
 export const PlaceholderCard = ({ title, description, children }: PlaceholderCardProps) => (
   <Card $gap="24px">
     <Flex vertical align="center" gap={24} className="text-center">

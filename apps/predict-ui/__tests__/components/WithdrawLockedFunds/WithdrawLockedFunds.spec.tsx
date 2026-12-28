@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { WithdrawLockedFunds } from '../../../src/components/WithdrawLockedFunds';
 import { useWithdrawLockedFunds } from '../../../src/hooks/useWithdrawLockedFunds';
@@ -43,6 +43,12 @@ const styledRulesFor = (element: HTMLElement, selectorSuffix = '') => {
 
 const renderCard = (props?: Partial<React.ComponentProps<typeof WithdrawLockedFunds>>) =>
   render(<WithdrawLockedFunds lockedAmount={120.32} marketName="Polymarket" {...(props ?? {})} />);
+
+const closeAlert = () => {
+  const closeButton = document.querySelector('.ant-alert-close-icon');
+  if (!closeButton) throw new Error('Expected alert close button to be present');
+  fireEvent.click(closeButton);
+};
 
 describe('WithdrawLockedFunds', () => {
   beforeEach(() => {
@@ -250,10 +256,8 @@ describe('WithdrawLockedFunds', () => {
         data: buildStatus({ mode: 'complete', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
       });
-      const { container } = renderCard();
-      const closeButton = container.querySelector('.ant-alert-close-icon');
-      if (!closeButton) throw new Error('Expected alert close button to be present');
-      fireEvent.click(closeButton);
+      renderCard();
+      closeAlert();
       expect(screen.queryByText('Withdrawal complete!')).toBeNull();
       expect(
         screen.getByRole('button', { name: /sell positions and withdraw/i }),
@@ -271,11 +275,6 @@ describe('WithdrawLockedFunds', () => {
       });
     // A new element each time: React skips a re-render with the same one.
     const card = () => <WithdrawLockedFunds lockedAmount={120.32} marketName="Polymarket" />;
-    const dismiss = () => {
-      const closeButton = document.querySelector('.ant-alert-close-icon');
-      if (!closeButton) throw new Error('Expected alert close button to be present');
-      fireEvent.click(closeButton);
-    };
     const stuck = (ts: number) => ({ token_id: '0xdef', shares_remaining: 1, reason: 'x', ts });
 
     it('says nothing was sold, then shows a later sale', () => {
@@ -298,7 +297,7 @@ describe('WithdrawLockedFunds', () => {
     it('keeps a closed result closed when a retry ends the same way', () => {
       showResult({ mode: 'errored', errors: [stuck(1)] });
       const { rerender } = render(card());
-      dismiss();
+      closeAlert();
       showResult({ mode: 'selling' });
       rerender(card());
       showResult({ mode: 'errored', errors: [stuck(2)] });
@@ -312,20 +311,36 @@ describe('WithdrawLockedFunds', () => {
     ])('shows a new result after a closed one when the %s changes', (_, status, title) => {
       showResult({ mode: 'errored', fills: [fakeFill] });
       const { rerender } = render(card());
-      dismiss();
+      closeAlert();
       expect(screen.queryByText('Partial withdrawal completed')).toBeNull();
       showResult(status);
       rerender(card());
       expect(screen.getByText(title)).toBeInTheDocument();
     });
 
-    it('shows the result of a new withdrawal even when it equals the closed one', () => {
-      showResult({ mode: 'errored' });
-      render(card());
-      dismiss();
-      fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
-      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
-    });
+    it.each(['resolve', 'reject'] as const)(
+      'shows a result equal to the closed one only once the new request %ss',
+      async (outcome) => {
+        let settle: () => void = jest.fn();
+        const request = new Promise<void>((resolve, reject) => {
+          settle = () => (outcome === 'resolve' ? resolve() : reject(new Error('boom')));
+        });
+        mockedHook.mockReturnValue({
+          isLoading: false,
+          isError: false,
+          data: buildStatus({ mode: 'complete' }),
+          initiateWithdraw: () => request,
+        });
+        render(card());
+        closeAlert();
+        fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
+        await act(async () => undefined);
+        expect(screen.queryByText('No open positions found')).toBeNull();
+
+        await act(async () => settle());
+        expect(screen.getByText('No open positions found')).toBeInTheDocument();
+      },
+    );
   });
 
   describe('errored state', () => {
@@ -375,9 +390,7 @@ describe('WithdrawLockedFunds', () => {
         initiateWithdraw: jest.fn(),
       });
       const { container } = renderCard();
-      const closeButton = container.querySelector('.ant-alert-close-icon');
-      if (!closeButton) throw new Error('Expected alert close button to be present');
-      fireEvent.click(closeButton);
+      closeAlert();
 
       expect(screen.queryByText('Withdrawal failed')).toBeNull();
       expect(
@@ -444,10 +457,8 @@ describe('WithdrawLockedFunds', () => {
         data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
       });
-      const { container } = renderCard();
-      const closeButton = container.querySelector('.ant-alert-close-icon');
-      if (!closeButton) throw new Error('Expected alert close button to be present');
-      fireEvent.click(closeButton);
+      renderCard();
+      closeAlert();
       expect(screen.queryByText('Partial withdrawal completed')).toBeNull();
       expect(screen.getByText('Open positions value')).toBeInTheDocument();
     });

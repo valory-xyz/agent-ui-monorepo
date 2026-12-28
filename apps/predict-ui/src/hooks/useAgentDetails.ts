@@ -1,91 +1,87 @@
 import { API_V1, FIVE_MINUTES, THIRTY_SECONDS } from '@agent-ui-monorepo/util-constants-and-types';
 import { delay, devMock, exponentialBackoffDelay } from '@agent-ui-monorepo/util-functions';
-import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  QueryClient,
+  queryOptions,
+  QueryState,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import { REACT_QUERY_KEYS } from '../constants/reactQueryKeys';
 import { mockAgentDetails } from '../mocks/mockAgentDetails';
 import { mockPerformance } from '../mocks/mockPerformance';
-import { AgentDetailsResponse, AgentMetricsResponse, ProfileState } from '../types';
+import { AgentDetailsResponse, AgentMetricsResponse, Profile, RequestState } from '../types';
 import { isKnown } from '../utils/metrics';
 
-const AGENT_DETAILS_KEY = [REACT_QUERY_KEYS.AGENT_DETAILS];
-const PERFORMANCE_KEY = [REACT_QUERY_KEYS.PERFORMANCE];
+const detailsQuery = queryOptions({
+  queryKey: [REACT_QUERY_KEYS.AGENT_DETAILS],
+  queryFn: async (): Promise<AgentDetailsResponse> => {
+    const mock = devMock(() => delay(mockAgentDetails));
+    if (mock !== null) return mock;
 
-const getRequest = <T>(queryClient: QueryClient, queryKey: string[]) => {
-  const query = queryClient.getQueryState<T>(queryKey);
-  const isLoaded = query?.data !== undefined;
-  return {
-    data: query?.data,
-    isLoaded,
-    // Without data, a refetch resets status to pending; only errorUpdateCount keeps the failure.
-    isFailed: query?.status === 'error' || (!isLoaded && !!query?.errorUpdateCount),
-  };
+    const response = await fetch(`${API_V1}/agent/details`);
+    if (!response.ok) throw new Error('Failed to fetch agent details');
+
+    return response.json();
+  },
+  retry: 5,
+  retryDelay: exponentialBackoffDelay,
+  // The profile is read from the cache, so every change must re-render.
+  notifyOnChangeProps: 'all',
+});
+
+const performanceQuery = queryOptions({
+  queryKey: [REACT_QUERY_KEYS.PERFORMANCE],
+  queryFn: async (): Promise<AgentMetricsResponse> => {
+    const mock = devMock(() => delay(mockPerformance));
+    if (mock !== null) return mock;
+
+    const response = await fetch(`${API_V1}/agent/performance`);
+    if (!response.ok) throw new Error('Failed to fetch agent performance');
+
+    return response.json();
+  },
+  retry: 5,
+  retryDelay: exponentialBackoffDelay,
+  notifyOnChangeProps: 'all',
+});
+
+const getRequestState = (query: QueryState<unknown> | undefined): RequestState => {
+  if (query?.data !== undefined) return 'loaded';
+  // Without data, a refetch resets status to pending; only errorUpdateCount keeps the failure.
+  return query?.errorUpdateCount ? 'error' : 'loading';
 };
 
-const getProfileState = (queryClient: QueryClient): ProfileState => {
-  const details = getRequest<AgentDetailsResponse>(queryClient, AGENT_DETAILS_KEY);
-  const performance = getRequest<AgentMetricsResponse>(queryClient, PERFORMANCE_KEY);
-  const requests = [details, performance];
+const getProfile = (queryClient: QueryClient): Profile => {
+  const details = queryClient.getQueryState(detailsQuery.queryKey);
+  const performance = queryClient.getQueryState(performanceQuery.queryKey);
+  const data = { agentDetails: details?.data, performance: performance?.data };
 
-  if (requests.some(({ isLoaded, isFailed }) => !isLoaded && isFailed)) return 'error';
-  if (requests.some(({ isLoaded }) => !isLoaded)) return 'loading';
+  const requestStates = [getRequestState(details), getRequestState(performance)];
+  if (requestStates.includes('error')) return { state: 'error', data };
+  if (!data.performance || requestStates.includes('loading')) return { state: 'loading', data };
 
   // Not funds_locked_in_markets: after a withdrawal an unindexed agent can have only that.
-  const metrics = performance.data?.metrics;
-  const hasNumbers = [metrics?.all_time_funds_used, metrics?.all_time_profit, metrics?.roi].some(
-    isKnown,
-  );
-  if (hasNumbers) return 'full';
+  const { all_time_funds_used, all_time_profit, roi } = data.performance.metrics;
+  if ([all_time_funds_used, all_time_profit, roi].some(isKnown)) {
+    return { state: 'full', data: { ...data, performance: data.performance } };
+  }
 
-  return requests.some(({ isFailed }) => isFailed) ? 'error' : 'waiting';
+  const hasFailedRefresh = details?.status === 'error' || performance?.status === 'error';
+  return { state: hasFailedRefresh ? 'error' : 'waiting', data };
 };
 
 export const useAgentDetails = () => {
   const queryClient = useQueryClient();
   const refetchInterval = () =>
-    getProfileState(queryClient) === 'error' ? THIRTY_SECONDS : FIVE_MINUTES;
+    getProfile(queryClient).state === 'error' ? THIRTY_SECONDS : FIVE_MINUTES;
 
-  const { data: agentDetails } = useQuery<AgentDetailsResponse>({
-    queryKey: AGENT_DETAILS_KEY,
-    queryFn: async () => {
-      const mock = devMock(() => delay(mockAgentDetails));
-      if (mock !== null) return mock;
-
-      const response = await fetch(`${API_V1}/agent/details`);
-      if (!response.ok) throw new Error('Failed to fetch agent details');
-
-      return response.json();
-    },
-    refetchInterval,
-    retry: 5,
-    retryDelay: exponentialBackoffDelay,
-    // The profile state is read from the cache, so every change must re-render.
-    notifyOnChangeProps: 'all',
-  });
-
-  const { data: performance } = useQuery<AgentMetricsResponse>({
-    queryKey: PERFORMANCE_KEY,
-    queryFn: async () => {
-      const mock = devMock(() => delay(mockPerformance));
-      if (mock !== null) return mock;
-
-      const response = await fetch(`${API_V1}/agent/performance`);
-      if (!response.ok) throw new Error('Failed to fetch agent performance');
-
-      return response.json();
-    },
-    refetchInterval,
-    retry: 5,
-    retryDelay: exponentialBackoffDelay,
-    notifyOnChangeProps: 'all',
-  });
-
-  const details = getRequest(queryClient, AGENT_DETAILS_KEY);
+  useQuery({ ...detailsQuery, refetchInterval });
+  useQuery({ ...performanceQuery, refetchInterval });
 
   return {
-    data: { agentDetails, performance },
-    state: getProfileState(queryClient),
-    isAgentDetailsLoading: !details.isLoaded && !details.isFailed,
-    isAgentDetailsError: !details.isLoaded && details.isFailed,
+    ...getProfile(queryClient),
+    agentDetailsState: getRequestState(queryClient.getQueryState(detailsQuery.queryKey)),
   };
 };

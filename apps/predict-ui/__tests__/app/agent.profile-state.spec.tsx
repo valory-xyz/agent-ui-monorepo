@@ -3,7 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
 import { Agent } from '../../src/app/agent';
+import { mockAgentDetails } from '../../src/mocks/mockAgentDetails';
 import { getMockLeaderboard } from '../../src/mocks/mockLeaderboard';
+import { mockPerformance } from '../../src/mocks/mockPerformance';
 import { getMockProfitOverTime } from '../../src/mocks/mockProfitOverTime';
 import { mockTradeHistory } from '../../src/mocks/mockTradeHistory';
 import { mockTradingDetails } from '../../src/mocks/mockTradingDetails';
@@ -22,33 +24,14 @@ const FAILS = Symbol('fails');
 /** Longer than the five retries of a failing request (1 + 2 + 4 + 8 + 16 s). */
 const ALL_RETRIES = 32_000;
 
-const noDetails = { id: null, created_at: null, last_active_at: null };
-const details = {
-  id: '0xabc',
-  created_at: '2024-01-01T00:00:00Z',
-  last_active_at: '2024-06-01T00:00:00Z',
-};
-
-const base = { agent_id: '0xabc', window: 'lifetime', currency: 'USD' };
-const noMetrics = {
-  all_time_funds_used: null,
-  all_time_profit: null,
-  funds_locked_in_markets: null,
-  available_funds: null,
-  roi: null,
-};
-const noStats = { predictions_made: null, prediction_accuracy: null };
-const noPerformance = { ...base, metrics: noMetrics, stats: noStats };
-const performance = {
-  ...base,
-  metrics: {
-    all_time_funds_used: 20,
-    all_time_profit: 2,
-    funds_locked_in_markets: 0.5,
-    available_funds: 10,
-    roi: 0.1,
-  },
-  stats: { predictions_made: 100, prediction_accuracy: 0.5 },
+const withoutValues = (data: object) =>
+  Object.fromEntries(Object.keys(data).map((key) => [key, null]));
+const noDetails = withoutValues(mockAgentDetails);
+const noMetrics = withoutValues(mockPerformance.metrics);
+const noPerformance = {
+  ...mockPerformance,
+  metrics: noMetrics,
+  stats: withoutValues(mockPerformance.stats),
 };
 
 const WAITING = "Your agent's data is on its way";
@@ -103,17 +86,18 @@ describe('Agent profile state', () => {
     jest.useFakeTimers();
     setAgent(true);
     responses = {
-      '/agent/details': details,
-      '/agent/performance': performance,
+      '/agent/details': mockAgentDetails,
+      '/agent/performance': mockPerformance,
       '/agent/leaderboard': getMockLeaderboard('30d'),
       '/agent/profit-over-time': getMockProfitOverTime('lifetime'),
       '/agent/prediction-history': mockTradeHistory,
       '/agent/trading-details': mockTradingDetails,
       '/withdrawal': mockWithdrawalStatus,
     };
-    global.fetch = jest.fn((url: string) => {
+    global.fetch = jest.fn((url: string, init?: RequestInit) => {
       const path = Object.keys(responses).find((key) => url.includes(key));
-      const body = path && responses[path];
+      const isOwnPost = init?.method === 'POST' && 'POST' in responses;
+      const body = isOwnPost ? responses['POST'] : path && responses[path];
       return Promise.resolve({ ok: body !== FAILS, json: () => Promise.resolve(body) });
     }) as jest.Mock;
   });
@@ -149,28 +133,31 @@ describe('Agent profile state', () => {
       ['only zero funds locked in markets', { ...noMetrics, funds_locked_in_markets: 0 }],
       ['only some funds locked in markets', { ...noMetrics, funds_locked_in_markets: 3 }],
     ])('waits when the metrics hold %s', async (_, metrics) => {
-      responses['/agent/performance'] = { ...base, metrics, stats: {} };
+      responses['/agent/performance'] = { ...mockPerformance, metrics, stats: {} };
       await renderPage();
 
       expectState(WAITING);
       expectUsableWithdrawCard();
     });
 
-    it('shows the dates row when one date is known', async () => {
-      responses['/agent/details'] = { ...noDetails, last_active_at: details.last_active_at };
+    it.each([
+      ['created_at', 'Created:', 'Last active:'],
+      ['last_active_at', 'Last active:', 'Created:'],
+    ] as const)('shows the dates row when only %s is known', async (key, known, missing) => {
+      responses['/agent/details'] = { ...noDetails, [key]: mockAgentDetails[key] };
       responses['/agent/performance'] = noPerformance;
       await renderPage();
 
-      expect(screen.getByText('Created:').nextSibling).toHaveTextContent('n/a');
-      expect(screen.getByText('Last active:').nextSibling).toHaveTextContent('ago');
+      expect(screen.getByText(known).nextSibling).toHaveTextContent('ago');
+      expect(screen.getByText(missing).nextSibling).toHaveTextContent('n/a');
     });
 
     it('becomes the full page with dates within 5 minutes of the data arriving', async () => {
       responses['/agent/details'] = noDetails;
       responses['/agent/performance'] = noPerformance;
       await renderPage();
-      responses['/agent/details'] = details;
-      responses['/agent/performance'] = performance;
+      responses['/agent/details'] = mockAgentDetails;
+      responses['/agent/performance'] = mockPerformance;
       await advance(FIVE_MINUTES);
 
       expectState(FULL);
@@ -236,7 +223,7 @@ describe('Agent profile state', () => {
     });
 
     it.each([
-      ['full page', performance, FULL],
+      ['full page', mockPerformance, FULL],
       ['waiting state', noPerformance, WAITING],
     ])('becomes the %s within 30 seconds of the requests answering', async (_, body, title) => {
       responses['/agent/details'] = FAILS;
@@ -244,7 +231,7 @@ describe('Agent profile state', () => {
       await renderPage();
       await advance(ALL_RETRIES);
       expectState(ERROR);
-      responses['/agent/details'] = details;
+      responses['/agent/details'] = mockAgentDetails;
       responses['/agent/performance'] = body;
       await advance(THIRTY_SECONDS);
 
@@ -260,7 +247,7 @@ describe('Agent profile state', () => {
       await advance(FIVE_MINUTES + ALL_RETRIES);
 
       expectState(FULL);
-      expect(screen.getByText('~$0.50')).toBeInTheDocument();
+      expect(screen.getByText('~$0.13')).toBeInTheDocument();
     });
 
     it('keeps the dates row while both dates are missing', async () => {
@@ -295,7 +282,7 @@ describe('Agent profile state', () => {
     await advance(100);
     expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
 
-    responses['/agent/performance'] = performance;
+    responses['/agent/performance'] = mockPerformance;
     await advance(FIVE_MINUTES);
 
     expectState(FULL);
@@ -332,8 +319,11 @@ describe('Agent profile state', () => {
       expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
     });
 
-    it('does not answer a failed request with an earlier result', async () => {
-      responses['/withdrawal'] = status('complete');
+    it.each([
+      ['nothing sold', status('complete'), 'No open positions found'],
+      ['partial', status('errored', [fill]), 'Partial withdrawal completed'],
+    ])('does not answer a failed request with an earlier %s result', async (_, earlier, title) => {
+      responses['/withdrawal'] = earlier;
       await renderPage();
       await requestWithdrawal();
       closeResult();
@@ -341,7 +331,25 @@ describe('Agent profile state', () => {
       await requestWithdrawal();
 
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
-      expect(screen.queryByText('No open positions found')).toBeNull();
+      expect(screen.queryByText(title)).toBeNull();
+    });
+
+    it('shows that a request failed even if the status changed while it was pending', async () => {
+      responses['/withdrawal'] = status('errored', [fill]);
+      await renderPage();
+      await requestWithdrawal();
+      let failRequest: () => void = jest.fn();
+      responses['POST'] = new Promise((_, reject) => {
+        failRequest = () => reject(new Error('timeout'));
+      });
+      await requestWithdrawal();
+      responses['/withdrawal'] = status('errored', [fill, fill]);
+      await advance(THIRTY_SECONDS);
+      expect(withdrawButton()).toHaveClass('ant-btn-loading');
+      failRequest();
+      await advance(100);
+
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
     });
 
     it.each([

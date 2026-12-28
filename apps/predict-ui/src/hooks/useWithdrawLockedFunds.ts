@@ -81,8 +81,10 @@ export const useWithdrawLockedFunds = () => {
   const mode = data?.mode;
   const fillsCount = data?.fills.length;
   useEffect(() => {
-    // A newer status outdates the error of an earlier request.
-    resetMutation();
+    // A newer status outdates the error of an earlier request, but not of one still pending.
+    if (!queryClient.isMutating({ mutationKey: [REACT_QUERY_KEYS.WITHDRAW_INITIATE] })) {
+      resetMutation();
+    }
     if (isFinishedMode(mode)) {
       queryClient.refetchQueries({ queryKey: [REACT_QUERY_KEYS.PERFORMANCE] });
     }

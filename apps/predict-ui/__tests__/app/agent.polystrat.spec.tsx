@@ -49,8 +49,7 @@ const mockPerformance = {
 const mockUseAgentDetails = (overrides: Record<string, unknown> = {}) =>
   (useAgentDetails as jest.Mock).mockReturnValue({
     state: 'full',
-    isAgentDetailsLoading: false,
-    isAgentDetailsError: false,
+    agentDetailsState: 'loaded',
     data: { agentDetails: mockAgentDetails, performance: mockPerformance },
     ...overrides,
   });
@@ -81,6 +80,13 @@ describe('Agent – polystrat agent, metrics unavailable', () => {
     expect(screen.getByText('Withdraw funds locked in markets')).toBeInTheDocument();
   });
 
+  it('treats the open positions value as unknown', () => {
+    render(<Agent />, { wrapper: createWrapper() });
+    expect(screen.queryByText('Open positions value')).toBeNull();
+    expect(screen.getByText(/Sell all existing positions on Polymarket/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeEnabled();
+  });
+
   // The card is gated on the agent-details query alone, so it must render even
   // when /agent/performance errors or is missing (subgraph not yet indexed).
   it('renders the card when performance is missing (performance query failed)', () => {
@@ -96,7 +102,7 @@ describe('Agent – polystrat agent, metrics unavailable', () => {
 
   it('shows the loader while only the agent-details query is loading', () => {
     mockUseAgentDetails({
-      isAgentDetailsLoading: true,
+      agentDetailsState: 'loading',
       data: { agentDetails: undefined, performance: undefined },
     });
     const { container } = render(<Agent />, { wrapper: createWrapper() });
@@ -105,7 +111,7 @@ describe('Agent – polystrat agent, metrics unavailable', () => {
 
   it('shows the error state when the agent-details query errors', () => {
     mockUseAgentDetails({
-      isAgentDetailsError: true,
+      agentDetailsState: 'error',
       data: { agentDetails: undefined, performance: undefined },
     });
     render(<Agent />, { wrapper: createWrapper() });

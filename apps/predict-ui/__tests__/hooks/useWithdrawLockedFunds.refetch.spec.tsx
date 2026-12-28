@@ -19,7 +19,11 @@ const mockUseMutation = jest.fn();
 const mockUseQuery = jest.fn();
 const mockSetQueryData = jest.fn();
 const mockRefetchQueries = jest.fn();
-const mockQueryClient = { setQueryData: mockSetQueryData, refetchQueries: mockRefetchQueries };
+const mockQueryClient = {
+  setQueryData: mockSetQueryData,
+  refetchQueries: mockRefetchQueries,
+  isMutating: () => 0,
+};
 
 jest.mock('@tanstack/react-query', () => ({
   useMutation: (config: MutationConfig) => mockUseMutation(config),

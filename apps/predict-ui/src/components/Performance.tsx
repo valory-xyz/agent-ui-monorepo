@@ -21,7 +21,8 @@ type PerformanceItem = {
 const getValue = (value: MetricValue, currency: CurrencyCode) =>
   isKnown(value) ? `${CURRENCY[currency]?.symbol || '$'}${value} ` : NA;
 
-const getPercentage = (value: number) => `${(value * 100).toFixed(2)}%`;
+const getPercentage = (value: MetricValue) =>
+  isKnown(value) ? `${(value * 100).toFixed(2)}%` : NA;
 
 const isPerformanceItem = (item: PerformanceItem | null): item is PerformanceItem => item !== null;
 
@@ -38,7 +39,7 @@ export const AgentPerformance = ({ performance }: { performance: AgentMetricsRes
       {
         title: 'All time profit',
         value: getValue(metrics.all_time_profit, currency),
-        tooltip: `The total net profit your agent has generated across all trades. With your All-time funds used, this gives an ROI of ${isKnown(metrics.roi) ? getPercentage(metrics.roi) : NA}.`,
+        tooltip: `The total net profit your agent has generated across all trades. With your All-time funds used, this gives an ROI of ${getPercentage(metrics.roi)}.`,
       },
       {
         title: 'Funds locked in markets',
