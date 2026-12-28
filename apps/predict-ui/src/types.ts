@@ -161,6 +161,8 @@ export type AgentLeaderboardResponse = {
 
 export type WithdrawalMode = 'idle' | 'armed' | 'selling' | 'complete' | 'errored';
 
+export type RunningWithdrawalMode = Extract<WithdrawalMode, 'armed' | 'selling'>;
+
 export type WithdrawalVenue = 'polymarket' | 'omen';
 
 export type WithdrawalFill = {

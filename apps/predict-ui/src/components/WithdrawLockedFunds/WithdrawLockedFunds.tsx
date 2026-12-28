@@ -6,7 +6,7 @@ import styled from 'styled-components';
 
 import { COLOR } from '../../constants/theme';
 import { useWithdrawLockedFunds } from '../../hooks/useWithdrawLockedFunds';
-import { MetricValue } from '../../types';
+import { MetricValue, RunningWithdrawalMode } from '../../types';
 import { isKnown } from '../../utils/metrics';
 import { getResultKey, isRunningMode } from '../../utils/withdrawal';
 import { Card } from '../ui/Card';
@@ -126,14 +126,14 @@ const InitiateBody = ({ amount, isLoading, onInitiate }: InitiateProps) => (
   </>
 );
 
-const SELLING_MESSAGE: Record<'armed' | 'selling', string> = {
+const SELLING_MESSAGE: Record<RunningWithdrawalMode, string> = {
   armed: 'Withdrawal requested. Waiting for the agent to complete its current actions...',
   selling: 'Withdrawal initiated. Selling open positions...',
 };
 
 type SellingProps = {
   amount: MetricValue;
-  mode: 'armed' | 'selling';
+  mode: RunningWithdrawalMode;
 };
 
 const SellingBody = ({ amount, mode }: SellingProps) => (

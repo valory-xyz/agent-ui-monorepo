@@ -346,10 +346,13 @@ describe('Agent profile state', () => {
       fireEvent.click(withdrawButton());
       await advance(100);
     };
-    const holdRetryAfterPartialResult = async () => {
-      responses['/withdrawal'] = status('errored', [fill]);
+    const renderAndRequestWithdrawal = async (withdrawal: unknown) => {
+      responses['/withdrawal'] = withdrawal;
       await renderPage();
       await requestWithdrawal();
+    };
+    const holdRetryAfterPartialResult = async () => {
+      await renderAndRequestWithdrawal(status('errored', [fill]));
       let failRequest: () => void = jest.fn();
       responses['POST'] = new Promise((_, reject) => {
         failRequest = () => reject(new Error('timeout'));
@@ -362,9 +365,7 @@ describe('Agent profile state', () => {
     };
 
     it('stays while status requests fail, then shows a later sale', async () => {
-      responses['/withdrawal'] = status('complete');
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('complete'));
       responses['/withdrawal'] = FAILS;
       await advance(THIRTY_SECONDS);
       expect(screen.getByText('No open positions found')).toBeInTheDocument();
@@ -378,9 +379,7 @@ describe('Agent profile state', () => {
       ['nothing sold', status('complete'), 'No open positions found'],
       ['partial', status('errored', [fill]), 'Partial withdrawal completed'],
     ])('does not answer a failed request with an earlier %s result', async (_, earlier, title) => {
-      responses['/withdrawal'] = earlier;
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(earlier);
       closeAlert();
       responses['/withdrawal'] = FAILS;
       await requestWithdrawal();
@@ -424,12 +423,14 @@ describe('Agent profile state', () => {
       expect(screen.getByText(text)).toBeInTheDocument();
     });
 
-    it.each([
-      ['after', 100],
-      ['before', FIVE_SECONDS],
-    ])('shows a sale that ended just %s its request failed', async (_, wait) => {
+    it.each<[string, WithdrawalMode, number]>([
+      ['after', 'armed', 100],
+      ['after', 'selling', 100],
+      ['before', 'armed', FIVE_SECONDS],
+      ['before', 'selling', FIVE_SECONDS],
+    ])('shows a sale that ended just %s its request failed (seen as %s)', async (_, mode, wait) => {
       const failRetry = await holdRetryAfterPartialResult();
-      responses['/withdrawal'] = status('selling');
+      responses['/withdrawal'] = status(mode);
       await advance(THIRTY_SECONDS);
       responses['/withdrawal'] = status('complete', [fill]);
       await advance(wait);
@@ -440,9 +441,7 @@ describe('Agent profile state', () => {
     });
 
     it('shows that a request failed even if an earlier one had sold', async () => {
-      responses['/withdrawal'] = status('selling');
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('selling'));
       responses['/withdrawal'] = status('errored', [fill]);
       await advance(FIVE_SECONDS);
       responses['/withdrawal'] = status('errored', [fill, fill]);
@@ -453,9 +452,7 @@ describe('Agent profile state', () => {
     });
 
     it('drops the error of a failed request once the agent has finished', async () => {
-      responses['/withdrawal'] = status('errored', [fill]);
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('errored', [fill]));
       responses['POST'] = FAILS;
       await requestWithdrawal();
       responses['/withdrawal'] = status('complete', [fill]);
@@ -467,9 +464,7 @@ describe('Agent profile state', () => {
 
     it('ignores a status reply that is older than the answer to the request', async () => {
       const earlier = status('errored', [fill]);
-      responses['/withdrawal'] = earlier;
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(earlier);
       let answerStatus: (body: unknown) => void = jest.fn();
       responses['/withdrawal'] = new Promise((resolve) => {
         answerStatus = resolve;
@@ -486,9 +481,7 @@ describe('Agent profile state', () => {
 
     it('logs once when status requests keep failing', async () => {
       const consoleError = jest.spyOn(console, 'error').mockImplementation(jest.fn());
-      responses['/withdrawal'] = status('selling');
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('selling'));
       responses['/withdrawal'] = FAILS;
       await advance(FIVE_MINUTES);
 
@@ -503,9 +496,7 @@ describe('Agent profile state', () => {
       ['sold more', status('errored', [fill, fill])],
       ['finished', status('complete', [fill, fill])],
     ])('shows that a request failed after the agent had %s', async (_, unseen) => {
-      responses['/withdrawal'] = status('errored', [fill]);
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('errored', [fill]));
       responses['/withdrawal'] = unseen;
       responses['POST'] = FAILS;
       await requestWithdrawal();
@@ -519,9 +510,7 @@ describe('Agent profile state', () => {
       ['has sold more', status('errored', [fill, fill]), true],
       ['has restarted', status('idle'), false],
     ])('drops the error of a failed request once the agent %s', async (_, later, isPartial) => {
-      responses['/withdrawal'] = status('errored', [fill]);
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('errored', [fill]));
       responses['POST'] = FAILS;
       await requestWithdrawal();
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
@@ -534,9 +523,7 @@ describe('Agent profile state', () => {
     });
 
     it('drops the error of a failed request once the agent is selling', async () => {
-      responses['/withdrawal'] = status('errored');
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('errored'));
       responses['/withdrawal'] = FAILS;
       await requestWithdrawal();
       responses['/withdrawal'] = status('selling');
@@ -547,9 +534,7 @@ describe('Agent profile state', () => {
     });
 
     it('shows that a request failed after the agent restarted', async () => {
-      responses['/withdrawal'] = status('complete');
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('complete'));
       closeAlert();
       responses['/withdrawal'] = status('idle');
       responses['POST'] = FAILS;
@@ -560,9 +545,7 @@ describe('Agent profile state', () => {
     });
 
     it('does not bring the error back once the sale that followed it is done', async () => {
-      responses['/withdrawal'] = status('errored');
-      await renderPage();
-      await requestWithdrawal();
+      await renderAndRequestWithdrawal(status('errored'));
       responses['/withdrawal'] = FAILS;
       await requestWithdrawal();
       responses['/withdrawal'] = status('selling');
@@ -579,9 +562,7 @@ describe('Agent profile state', () => {
       });
 
       it('shows the withdrawal if the agent started it anyway, up to its result', async () => {
-        responses['/withdrawal'] = status('armed');
-        await renderPage();
-        await requestWithdrawal();
+        await renderAndRequestWithdrawal(status('armed'));
         expect(screen.getByText(/Withdrawal requested/)).toBeInTheDocument();
 
         responses['/withdrawal'] = status('complete', [fill]);
@@ -592,9 +573,7 @@ describe('Agent profile state', () => {
       it.each<WithdrawalMode>(['idle', 'complete'])(
         'stays failed if the agent is still %s',
         async (mode) => {
-          responses['/withdrawal'] = status(mode);
-          await renderPage();
-          await requestWithdrawal();
+          await renderAndRequestWithdrawal(status(mode));
 
           expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
         },
@@ -603,9 +582,7 @@ describe('Agent profile state', () => {
       it.each<WithdrawalMode>(['idle', 'complete'])(
         'shows at once that a second request started the withdrawal after %s',
         async (mode) => {
-          responses['/withdrawal'] = status(mode);
-          await renderPage();
-          await requestWithdrawal();
+          await renderAndRequestWithdrawal(status(mode));
           responses['/withdrawal'] = status('selling');
           await requestWithdrawal();
 
@@ -618,9 +595,7 @@ describe('Agent profile state', () => {
         ['unanswered', new Promise(jest.fn())],
         ['being retried', FAILS],
       ])('replaces a status request still %s after a second request', async (_, earlier) => {
-        responses['/withdrawal'] = earlier;
-        await renderPage();
-        await requestWithdrawal();
+        await renderAndRequestWithdrawal(earlier);
         await advance(FIVE_MINUTES);
         responses['/withdrawal'] = status('selling');
         await requestWithdrawal();
@@ -630,9 +605,7 @@ describe('Agent profile state', () => {
       });
 
       it('stays closed when the status arrives after it was closed', async () => {
-        responses['/withdrawal'] = FAILS;
-        await renderPage();
-        await requestWithdrawal();
+        await renderAndRequestWithdrawal(FAILS);
         closeAlert();
         responses['/withdrawal'] = status('idle');
         await advance(THIRTY_SECONDS);
