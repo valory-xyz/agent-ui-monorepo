@@ -8,6 +8,7 @@ import { COLOR } from '../../constants/theme';
 import { useWithdrawLockedFunds } from '../../hooks/useWithdrawLockedFunds';
 import { MetricValue } from '../../types';
 import { isKnown } from '../../utils/metrics';
+import { getResultKey, isRunningMode } from '../../utils/withdrawal';
 import { Card } from '../ui/Card';
 
 const { Title, Text } = Typography;
@@ -223,8 +224,7 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
 
   const mode = data?.mode;
   const hasSold = !!data?.fills.length;
-  // Errors are left out: the agent's own re-check only renews their timestamps.
-  const resultKey = `${mode}:${data?.fills.length}`;
+  const resultKey = getResultKey(data);
 
   const handleInitiate = useCallback(async () => {
     try {
@@ -247,7 +247,7 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
     const isPartial = mode === 'errored' && hasSold;
 
     // A running withdrawal outranks a request error: its reply may have been lost.
-    if (mode === 'armed' || mode === 'selling') {
+    if (isRunningMode(mode)) {
       return <SellingBody amount={lockedAmount} mode={mode} />;
     }
 

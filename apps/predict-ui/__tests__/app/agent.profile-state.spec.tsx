@@ -1,4 +1,8 @@
-import { FIVE_MINUTES, THIRTY_SECONDS } from '@agent-ui-monorepo/util-constants-and-types';
+import {
+  FIVE_MINUTES,
+  FIVE_SECONDS,
+  THIRTY_SECONDS,
+} from '@agent-ui-monorepo/util-constants-and-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
@@ -418,6 +422,47 @@ describe('Agent profile state', () => {
 
       expect(screen.queryByText('Withdrawal failed')).toBeNull();
       expect(screen.getByText(text)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['after', 100],
+      ['before', FIVE_SECONDS],
+    ])('shows a sale that ended just %s its request failed', async (_, wait) => {
+      const failRetry = await holdRetryAfterPartialResult();
+      responses['/withdrawal'] = status('selling');
+      await advance(THIRTY_SECONDS);
+      responses['/withdrawal'] = status('complete', [fill]);
+      await advance(wait);
+      await failRetry();
+
+      expect(screen.queryByText('Withdrawal failed')).toBeNull();
+      expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
+    });
+
+    it('shows that a request failed even if an earlier one had sold', async () => {
+      responses['/withdrawal'] = status('selling');
+      await renderPage();
+      await requestWithdrawal();
+      responses['/withdrawal'] = status('errored', [fill]);
+      await advance(FIVE_SECONDS);
+      responses['/withdrawal'] = status('errored', [fill, fill]);
+      responses['POST'] = FAILS;
+      await requestWithdrawal();
+
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+    });
+
+    it('drops the error of a failed request once the agent has finished', async () => {
+      responses['/withdrawal'] = status('errored', [fill]);
+      await renderPage();
+      await requestWithdrawal();
+      responses['POST'] = FAILS;
+      await requestWithdrawal();
+      responses['/withdrawal'] = status('complete', [fill]);
+      await advance(THIRTY_SECONDS);
+
+      expect(screen.queryByText('Withdrawal failed')).toBeNull();
+      expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
     });
 
     it('ignores a status reply that is older than the answer to the request', async () => {
