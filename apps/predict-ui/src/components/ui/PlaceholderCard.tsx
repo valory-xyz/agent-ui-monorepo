@@ -10,7 +10,6 @@ const { Title, Text } = Typography;
 type PlaceholderCardProps = {
   title: string;
   description: string;
-  /** Optional action rendered below the text. */
   children?: ReactNode;
 };
 

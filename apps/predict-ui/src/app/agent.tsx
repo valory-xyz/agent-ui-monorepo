@@ -16,7 +16,7 @@ import { Card } from '../components/ui/Card';
 import { WithdrawLockedFunds } from '../components/WithdrawLockedFunds';
 import { ARE_POLYSTRAT_METRICS_AVAILABLE } from '../constants/featureFlags';
 import { useAgentDetails } from '../hooks/useAgentDetails';
-import { AgentDetailsResponse } from '../types';
+import { AgentDetailsResponse, MetricValue } from '../types';
 import { isPolystratAgent } from '../utils/agentMap';
 
 const AgentContent = styled.div`
@@ -88,9 +88,8 @@ type AgentLayoutProps = {
   agentDetails?: AgentDetailsResponse;
   /** Section rendered between the agent details and the strategy card. */
   children: ReactNode;
-  /** Hides the dates row while neither date is known. */
   hideMissingDates?: boolean;
-  lockedAmount?: number | null;
+  lockedAmount?: MetricValue;
 };
 
 const AgentLayout = ({
@@ -141,8 +140,7 @@ export const Agent = () => {
 
   if (state === 'loading') return <AgentLoader />;
 
-  // One layout for the other states keeps the withdraw card mounted, and with it
-  // a withdrawal in progress, when the state changes.
+  // One shared layout keeps a withdrawal in progress mounted across state changes.
   const isFull = state === 'full';
   return (
     <AgentLayout

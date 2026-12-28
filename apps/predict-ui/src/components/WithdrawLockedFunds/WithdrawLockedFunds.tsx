@@ -6,6 +6,8 @@ import styled from 'styled-components';
 
 import { COLOR } from '../../constants/theme';
 import { useWithdrawLockedFunds } from '../../hooks/useWithdrawLockedFunds';
+import { MetricValue } from '../../types';
+import { isKnown } from '../../utils/metrics';
 import { Card } from '../ui/Card';
 
 const { Title, Text } = Typography;
@@ -13,18 +15,13 @@ const { Title, Text } = Typography;
 const POSITIONS_TOOLTIP =
   'Estimated value of all open positions at current market prices. Final value may differ at withdrawal.';
 
-/** `null` or `undefined` while the agent has no value for it. */
-type LockedAmount = number | null | undefined;
-
-const isKnown = (amount: LockedAmount): amount is number => typeof amount === 'number';
-
-const getDescription = (marketName: string, amount: LockedAmount) =>
+const getDescription = (marketName: string, amount: MetricValue) =>
   isKnown(amount)
     ? `Closes all open positions on ${marketName} and returns the funds to your agent wallet. Required to fully withdraw your funds from the agent.`
     : `Sell all existing positions on ${marketName} and transfer back to your agent wallet. This action is recommended before initiating the withdrawal process on Pearl.`;
 
 // An unknown amount can't gate the initiate button, so it stays enabled.
-const isInitiateDisabled = (amount: LockedAmount) => isKnown(amount) && amount <= 0;
+const isInitiateDisabled = (amount: MetricValue) => isKnown(amount) && amount <= 0;
 
 const INITIATE_LABEL = 'Sell positions and withdraw';
 
@@ -90,7 +87,7 @@ const WarningAlert = styled(AntdAlert)`
   }
 `;
 
-const Header = ({ marketName, amount }: { marketName: string; amount: LockedAmount }) => (
+const Header = ({ marketName, amount }: { marketName: string; amount: MetricValue }) => (
   <Flex vertical gap={6}>
     <DangerZonePill>Danger zone</DangerZonePill>
     <Title level={4} className="m-0 font-normal">
@@ -115,7 +112,7 @@ const OpenPositionsValue = ({ amount }: { amount: number }) => (
 );
 
 type InitiateProps = {
-  amount: LockedAmount;
+  amount: MetricValue;
   isLoading: boolean;
   onInitiate: () => void;
 };
@@ -135,7 +132,7 @@ const SELLING_MESSAGE: Record<'armed' | 'selling', string> = {
 };
 
 type SellingProps = {
-  amount: LockedAmount;
+  amount: MetricValue;
   mode: 'armed' | 'selling';
 };
 
@@ -168,7 +165,7 @@ const DoneBody = ({ title, description, onDismiss }: DoneBodyProps) => (
 );
 
 type PartialBodyProps = {
-  amount: LockedAmount;
+  amount: MetricValue;
   isLoading: boolean;
   onRetry: () => void;
   onDismiss: () => void;
@@ -197,7 +194,7 @@ const PartialBody = ({ amount, isLoading, onRetry, onDismiss }: PartialBodyProps
 );
 
 type ErrorBodyProps = {
-  amount: LockedAmount;
+  amount: MetricValue;
   isLoading: boolean;
   onRetry: () => void;
   onDismiss: () => void;
@@ -221,12 +218,8 @@ const ErrorBody = ({ amount, isLoading, onRetry, onDismiss }: ErrorBodyProps) =>
 );
 
 type WithdrawLockedFundsProps = {
-  /**
-   * Estimated USD value of currently locked positions. While it is unknown, the
-   * open-positions value is hidden, the copy is adjusted, and the initiate
-   * button is not gated on it.
-   */
-  lockedAmount?: number | null;
+  /** Estimated USD value of currently locked positions; empty when unknown. */
+  lockedAmount?: MetricValue;
   /** Display name of the prediction market the agent trades on (e.g. "Polymarket"). */
   marketName: string;
 };
@@ -259,6 +252,17 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
     const isPartial = mode === 'errored' && hasSold;
 
     if (dismissedResult !== result) {
+      // A failed request comes first: an earlier result must not look like its answer.
+      if (isError || (mode === 'errored' && !hasSold)) {
+        return (
+          <ErrorBody
+            amount={lockedAmount}
+            isLoading={isLoading}
+            onRetry={handleInitiate}
+            onDismiss={handleDismiss}
+          />
+        );
+      }
       if (mode === 'complete') {
         return hasSold ? (
           <DoneBody
@@ -277,16 +281,6 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
       if (isPartial) {
         return (
           <PartialBody
-            amount={lockedAmount}
-            isLoading={isLoading}
-            onRetry={handleInitiate}
-            onDismiss={handleDismiss}
-          />
-        );
-      }
-      if (mode === 'errored' || isError) {
-        return (
-          <ErrorBody
             amount={lockedAmount}
             isLoading={isLoading}
             onRetry={handleInitiate}

@@ -5,7 +5,8 @@ import { useMemo } from 'react';
 
 import { CURRENCY, CurrencyCode } from '../constants/currency';
 import { COLOR } from '../constants/theme';
-import { AgentMetricsResponse } from '../types';
+import { AgentMetricsResponse, MetricValue } from '../types';
+import { isKnown } from '../utils/metrics';
 import { Card } from './ui/Card';
 
 const { Text, Title } = Typography;
@@ -17,12 +18,8 @@ type PerformanceItem = {
   variant?: 'text' | 'title';
 };
 
-type MetricValue = number | null | undefined;
-
-const isNumber = (value: MetricValue): value is number => typeof value === 'number';
-
 const getValue = (value: MetricValue, currency: CurrencyCode) =>
-  isNumber(value) ? `${CURRENCY[currency]?.symbol || '$'}${value} ` : NA;
+  isKnown(value) ? `${CURRENCY[currency]?.symbol || '$'}${value} ` : NA;
 
 const getPercentage = (value: number) => `${(value * 100).toFixed(2)}%`;
 
@@ -41,7 +38,7 @@ export const AgentPerformance = ({ performance }: { performance: AgentMetricsRes
       {
         title: 'All time profit',
         value: getValue(metrics.all_time_profit, currency),
-        tooltip: `The total net profit your agent has generated across all trades. With your All-time funds used, this gives an ROI of ${isNumber(metrics.roi) ? getPercentage(metrics.roi) : NA}.`,
+        tooltip: `The total net profit your agent has generated across all trades. With your All-time funds used, this gives an ROI of ${isKnown(metrics.roi) ? getPercentage(metrics.roi) : NA}.`,
       },
       {
         title: 'Funds locked in markets',
@@ -55,16 +52,16 @@ export const AgentPerformance = ({ performance }: { performance: AgentMetricsRes
       },
       {
         title: 'Predictions made',
-        value: isNumber(stats.predictions_made)
+        value: isKnown(stats.predictions_made)
           ? Intl.NumberFormat('en-US').format(stats.predictions_made)
           : NA,
       },
       {
         title: 'Prediction accuracy',
-        value: isNumber(stats.prediction_accuracy)
+        value: isKnown(stats.prediction_accuracy)
           ? getPercentage(stats.prediction_accuracy)
           : 'Will appear with the first resolved market.',
-        variant: isNumber(stats.prediction_accuracy) ? 'title' : 'text',
+        variant: isKnown(stats.prediction_accuracy) ? 'title' : 'text',
       },
     ];
 

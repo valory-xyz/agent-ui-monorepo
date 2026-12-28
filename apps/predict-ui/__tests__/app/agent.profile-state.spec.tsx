@@ -1,4 +1,3 @@
-// The Profile tab's states, driven by the page's real requests.
 import { FIVE_MINUTES, THIRTY_SECONDS } from '@agent-ui-monorepo/util-constants-and-types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -83,6 +82,9 @@ const expectState = (title: string) => {
   );
   expect(screen.queryAllByRole('heading', { name: 'Leaderboard' }).length > 0).toBe(isFull);
 };
+
+const countRequests = (path: string) =>
+  (global.fetch as jest.Mock).mock.calls.filter(([url]) => url.includes(path)).length;
 
 const withdrawButton = () => screen.getByRole('button', { name: /sell positions and withdraw/i });
 
@@ -175,13 +177,27 @@ describe('Agent profile state', () => {
       expect(screen.getByText('Created:').nextSibling).toHaveTextContent('ago');
     });
 
-    it('becomes the error state when a refresh fails', async () => {
+    it.each(['/agent/details', '/agent/performance'])(
+      'becomes the error state when a refresh of %s fails',
+      async (path) => {
+        responses['/agent/performance'] = noPerformance;
+        await renderPage();
+        responses[path] = FAILS;
+        await advance(FIVE_MINUTES + ALL_RETRIES);
+
+        expectState(ERROR);
+      },
+    );
+
+    it('asks again only every 5 minutes', async () => {
       responses['/agent/performance'] = noPerformance;
       await renderPage();
-      responses['/agent/performance'] = FAILS;
-      await advance(FIVE_MINUTES + ALL_RETRIES);
-
-      expectState(ERROR);
+      await advance(FIVE_MINUTES - 1000);
+      expect(countRequests('/agent/details')).toBe(1);
+      expect(countRequests('/agent/performance')).toBe(1);
+      await advance(1000);
+      expect(countRequests('/agent/details')).toBe(2);
+      expect(countRequests('/agent/performance')).toBe(2);
     });
   });
 
@@ -247,6 +263,15 @@ describe('Agent profile state', () => {
       expect(screen.getByText('~$0.50')).toBeInTheDocument();
     });
 
+    it('keeps the dates row while both dates are missing', async () => {
+      responses['/agent/details'] = noDetails;
+      await renderPage();
+
+      expectState(FULL);
+      expect(screen.getByText('Created:').nextSibling).toHaveTextContent('n/a');
+      expect(screen.getByText('Last active:').nextSibling).toHaveTextContent('n/a');
+    });
+
     it.each(['all_time_funds_used', 'all_time_profit', 'roi'])(
       'shows when %s is the only number, even if it is 0',
       async (key) => {
@@ -275,5 +300,64 @@ describe('Agent profile state', () => {
 
     expectState(FULL);
     expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+  });
+
+  describe('withdrawal result', () => {
+    const fill = { token_id: '0xdef', shares_sold: 1, fill_price: 0.5, ts: 1 };
+    const status = (mode: string, fills: unknown[] = []) => ({
+      ...mockWithdrawalStatus,
+      mode,
+      fills,
+    });
+    const requestWithdrawal = async () => {
+      fireEvent.click(withdrawButton());
+      await advance(100);
+    };
+    const closeResult = () => {
+      const closeButton = document.querySelector('.ant-alert-close-icon');
+      if (!closeButton) throw new Error('Expected alert close button to be present');
+      fireEvent.click(closeButton);
+    };
+
+    it('stays while status requests fail, then shows a later sale', async () => {
+      responses['/withdrawal'] = status('complete');
+      await renderPage();
+      await requestWithdrawal();
+      responses['/withdrawal'] = FAILS;
+      await advance(THIRTY_SECONDS);
+      expect(screen.getByText('No open positions found')).toBeInTheDocument();
+
+      responses['/withdrawal'] = status('complete', [fill]);
+      await advance(THIRTY_SECONDS);
+      expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
+    });
+
+    it('does not answer a failed request with an earlier result', async () => {
+      responses['/withdrawal'] = status('complete');
+      await renderPage();
+      await requestWithdrawal();
+      closeResult();
+      responses['/withdrawal'] = FAILS;
+      await requestWithdrawal();
+
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+      expect(screen.queryByText('No open positions found')).toBeNull();
+    });
+
+    it.each([
+      ['selling', /Selling open positions/],
+      ['idle', /^Sell positions and withdraw$/],
+    ])('drops the error of a failed request once the agent is %s', async (mode, text) => {
+      responses['/withdrawal'] = status('errored');
+      await renderPage();
+      await requestWithdrawal();
+      responses['/withdrawal'] = FAILS;
+      await requestWithdrawal();
+      responses['/withdrawal'] = status(mode);
+      await advance(THIRTY_SECONDS);
+
+      expect(screen.queryByText('Withdrawal failed')).toBeNull();
+      expect(screen.getByText(text)).toBeInTheDocument();
+    });
   });
 });

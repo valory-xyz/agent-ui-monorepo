@@ -6,6 +6,7 @@ import { REACT_QUERY_KEYS } from '../constants/reactQueryKeys';
 import { mockAgentDetails } from '../mocks/mockAgentDetails';
 import { mockPerformance } from '../mocks/mockPerformance';
 import { AgentDetailsResponse, AgentMetricsResponse, ProfileState } from '../types';
+import { isKnown } from '../utils/metrics';
 
 const AGENT_DETAILS_KEY = [REACT_QUERY_KEYS.AGENT_DETAILS];
 const PERFORMANCE_KEY = [REACT_QUERY_KEYS.PERFORMANCE];
@@ -16,8 +17,7 @@ const getRequest = <T>(queryClient: QueryClient, queryKey: string[]) => {
   return {
     data: query?.data,
     isLoaded,
-    // Without data, a refetch resets `status` to pending, so a past failure
-    // shows only in the update count.
+    // Without data, a refetch resets status to pending; only errorUpdateCount keeps the failure.
     isFailed: query?.status === 'error' || (!isLoaded && !!query?.errorUpdateCount),
   };
 };
@@ -30,11 +30,10 @@ const getProfileState = (queryClient: QueryClient): ProfileState => {
   if (requests.some(({ isLoaded, isFailed }) => !isLoaded && isFailed)) return 'error';
   if (requests.some(({ isLoaded }) => !isLoaded)) return 'loading';
 
-  // Funds locked in markets is left out: after a withdrawal it can be the only
-  // number an unindexed agent has.
+  // Not funds_locked_in_markets: after a withdrawal an unindexed agent can have only that.
   const metrics = performance.data?.metrics;
   const hasNumbers = [metrics?.all_time_funds_used, metrics?.all_time_profit, metrics?.roi].some(
-    (value) => typeof value === 'number',
+    isKnown,
   );
   if (hasNumbers) return 'full';
 
@@ -46,11 +45,7 @@ export const useAgentDetails = () => {
   const refetchInterval = () =>
     getProfileState(queryClient) === 'error' ? THIRTY_SECONDS : FIVE_MINUTES;
 
-  const {
-    data: agentDetails,
-    isLoading: isAgentDetailsLoading,
-    isError: isAgentDetailsError,
-  } = useQuery<AgentDetailsResponse>({
+  const { data: agentDetails } = useQuery<AgentDetailsResponse>({
     queryKey: AGENT_DETAILS_KEY,
     queryFn: async () => {
       const mock = devMock(() => delay(mockAgentDetails));
@@ -85,12 +80,12 @@ export const useAgentDetails = () => {
     notifyOnChangeProps: 'all',
   });
 
+  const details = getRequest(queryClient, AGENT_DETAILS_KEY);
+
   return {
     data: { agentDetails, performance },
     state: getProfileState(queryClient),
-    // Details-only state, so the Polystrat metrics-unavailable page can render
-    // without waiting on (or failing with) the performance query.
-    isAgentDetailsLoading,
-    isAgentDetailsError,
+    isAgentDetailsLoading: !details.isLoaded && !details.isFailed,
+    isAgentDetailsError: !details.isLoaded && details.isFailed,
   };
 };

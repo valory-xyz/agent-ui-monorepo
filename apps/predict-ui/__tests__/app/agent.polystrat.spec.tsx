@@ -85,7 +85,7 @@ describe('Agent – polystrat agent, metrics unavailable', () => {
   // when /agent/performance errors or is missing (subgraph not yet indexed).
   it('renders the card when performance is missing (performance query failed)', () => {
     mockUseAgentDetails({
-      state: 'error', // driven by the performance query
+      state: 'error',
       data: { agentDetails: mockAgentDetails, performance: undefined },
     });
     render(<Agent />, { wrapper: createWrapper() });

@@ -77,16 +77,16 @@ export const useWithdrawLockedFunds = () => {
     await mutateAsync();
   }, [mutateAsync, resetMutation]);
 
-  // Once the sweep reaches a terminal mode, or a later check sells more, the agent's funds_locked_in_markets
-  // metric has changed — refetch the performance query so the "Open positions
-  // value" displayed by the card (and elsewhere) reflects the post-sweep balance.
+  // A finished sweep, or a later sale, changes funds_locked_in_markets.
   const mode = data?.mode;
   const fillsCount = data?.fills.length;
   useEffect(() => {
+    // A newer status outdates the error of an earlier request.
+    resetMutation();
     if (isFinishedMode(mode)) {
       queryClient.refetchQueries({ queryKey: [REACT_QUERY_KEYS.PERFORMANCE] });
     }
-  }, [mode, fillsCount, queryClient]);
+  }, [mode, fillsCount, queryClient, resetMutation]);
 
   return {
     isLoading: isArming,

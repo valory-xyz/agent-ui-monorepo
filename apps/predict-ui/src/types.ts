@@ -16,26 +16,27 @@ export type TradingDetailsResponse = {
 
 export type AgentWindow = '7d' | '30d' | '90d' | 'lifetime';
 
-/** A missing field and `null` both mean the agent has no data for it yet. */
+/** `null` or `undefined` while the agent has no data for it. */
+export type MetricValue = number | null | undefined;
+
 export type AgentMetricsResponse = {
   agent_id: string;
   window: AgentWindow;
   currency: 'USD'; // other currencies may be added in the future
   metrics: {
-    all_time_funds_used?: number | null;
-    all_time_profit?: number | null;
-    funds_locked_in_markets?: number | null;
-    available_funds?: number | null;
-    roi?: number | null;
+    all_time_funds_used?: MetricValue;
+    all_time_profit?: MetricValue;
+    funds_locked_in_markets?: MetricValue;
+    available_funds?: MetricValue;
+    roi?: MetricValue;
   };
   stats: {
-    predictions_made?: number | null;
+    predictions_made?: MetricValue;
     /** 0-1 (e.g. 0.53 = 53%). */
-    prediction_accuracy?: number | null;
+    prediction_accuracy?: MetricValue;
   };
 };
 
-/** What the Profile tab shows, worked out from the details and performance requests. */
 export type ProfileState = 'loading' | 'error' | 'waiting' | 'full';
 
 export type PredictionStatus = 'pending' | 'won' | 'lost' | 'invalid';
