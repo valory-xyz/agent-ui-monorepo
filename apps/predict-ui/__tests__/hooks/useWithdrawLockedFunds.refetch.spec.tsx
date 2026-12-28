@@ -19,14 +19,12 @@ const mockUseMutation = jest.fn();
 const mockUseQuery = jest.fn();
 const mockSetQueryData = jest.fn();
 const mockRefetchQueries = jest.fn();
+const mockQueryClient = { setQueryData: mockSetQueryData, refetchQueries: mockRefetchQueries };
 
 jest.mock('@tanstack/react-query', () => ({
   useMutation: (config: MutationConfig) => mockUseMutation(config),
   useQuery: (config: QueryConfig) => mockUseQuery(config),
-  useQueryClient: () => ({
-    setQueryData: mockSetQueryData,
-    refetchQueries: mockRefetchQueries,
-  }),
+  useQueryClient: () => mockQueryClient,
 }));
 
 describe('useWithdrawLockedFunds — query/mutation config', () => {
@@ -63,11 +61,15 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
     expect(cfg.refetchInterval({ state: { data: { mode: 'selling' } } })).toBe(2000);
   });
 
-  it('stops polling when idle, complete, or errored', () => {
+  it('keeps checking a finished result every 30s', () => {
+    const cfg = captureQueryConfig();
+    expect(cfg.refetchInterval({ state: { data: { mode: 'complete' } } })).toBe(30000);
+    expect(cfg.refetchInterval({ state: { data: { mode: 'errored' } } })).toBe(30000);
+  });
+
+  it('stops polling when idle, as after an agent restart', () => {
     const cfg = captureQueryConfig();
     expect(cfg.refetchInterval({ state: { data: { mode: 'idle' } } })).toBe(false);
-    expect(cfg.refetchInterval({ state: { data: { mode: 'complete' } } })).toBe(false);
-    expect(cfg.refetchInterval({ state: { data: { mode: 'errored' } } })).toBe(false);
     expect(cfg.refetchInterval({ state: {} })).toBe(false);
   });
 
@@ -78,7 +80,7 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
 
   it('refetches the agent performance query when the sweep reaches complete', () => {
     mockUseQuery.mockReturnValue({
-      data: { mode: 'complete' },
+      data: { mode: 'complete', fills: [] },
       isLoading: false,
       isError: false,
     });
@@ -89,7 +91,7 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
 
   it('refetches the agent performance query when the sweep reaches errored', () => {
     mockUseQuery.mockReturnValue({
-      data: { mode: 'errored' },
+      data: { mode: 'errored', fills: [] },
       isLoading: false,
       isError: false,
     });
@@ -98,9 +100,23 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
     expect(mockRefetchQueries).toHaveBeenCalledWith({ queryKey: ['agentPerformance'] });
   });
 
+  it('refetches performance again only when a finished result gains fills', () => {
+    const setFills = (fills: unknown[]) =>
+      mockUseQuery.mockReturnValue({ data: { mode: 'complete', fills } });
+    setFills([]);
+    const { rerender } = renderHook(() => useWithdrawLockedFunds());
+    setFills([]);
+    rerender();
+    expect(mockRefetchQueries).toHaveBeenCalledTimes(1);
+
+    setFills([{}]);
+    rerender();
+    expect(mockRefetchQueries).toHaveBeenCalledTimes(2);
+  });
+
   it('does NOT refetch the agent performance query for non-terminal modes', () => {
     mockUseQuery.mockReturnValue({
-      data: { mode: 'selling' },
+      data: { mode: 'selling', fills: [] },
       isLoading: false,
       isError: false,
     });

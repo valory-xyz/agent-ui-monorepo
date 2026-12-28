@@ -1,4 +1,4 @@
-import { API_V1 } from '@agent-ui-monorepo/util-constants-and-types';
+import { API_V1, THIRTY_SECONDS } from '@agent-ui-monorepo/util-constants-and-types';
 import { delay, devMock, exponentialBackoffDelay } from '@agent-ui-monorepo/util-functions';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
@@ -9,7 +9,14 @@ import { WithdrawalMode, WithdrawalStatus } from '../types';
 
 const POLL_INTERVAL_MS = 2000;
 
-const isPollingMode = (mode: WithdrawalMode | undefined) => mode === 'armed' || mode === 'selling';
+const isFinishedMode = (mode: WithdrawalMode | undefined) =>
+  mode === 'complete' || mode === 'errored';
+
+const getPollInterval = (mode: WithdrawalMode | undefined) => {
+  if (mode === 'armed' || mode === 'selling') return POLL_INTERVAL_MS;
+  // The agent keeps checking after a withdrawal, and a later check can change its result.
+  return isFinishedMode(mode) ? THIRTY_SECONDS : false;
+};
 
 const fetchWithdrawalStatus = async (): Promise<WithdrawalStatus> => {
   const mock = devMock(() => delay(mockWithdrawalStatus));
@@ -39,7 +46,7 @@ export const useWithdrawLockedFunds = () => {
     queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS],
     queryFn: fetchWithdrawalStatus,
     enabled: hasArmed,
-    refetchInterval: ({ state }) => (isPollingMode(state.data?.mode) ? POLL_INTERVAL_MS : false),
+    refetchInterval: ({ state }) => getPollInterval(state.data?.mode),
     // Infinite retries keep transient network failures from surfacing as a hard error
     // — the status query has no terminal "errored" state from the UI's perspective.
     retry: Infinity,
@@ -70,15 +77,16 @@ export const useWithdrawLockedFunds = () => {
     await mutateAsync();
   }, [mutateAsync, resetMutation]);
 
-  // Once the sweep reaches a terminal mode, the agent's funds_locked_in_markets
+  // Once the sweep reaches a terminal mode, or a later check sells more, the agent's funds_locked_in_markets
   // metric has changed — refetch the performance query so the "Open positions
   // value" displayed by the card (and elsewhere) reflects the post-sweep balance.
   const mode = data?.mode;
+  const fillsCount = data?.fills.length;
   useEffect(() => {
-    if (mode === 'complete' || mode === 'errored') {
+    if (isFinishedMode(mode)) {
       queryClient.refetchQueries({ queryKey: [REACT_QUERY_KEYS.PERFORMANCE] });
     }
-  }, [mode, queryClient]);
+  }, [mode, fillsCount, queryClient]);
 
   return {
     isLoading: isArming,
