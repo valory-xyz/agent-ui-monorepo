@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 
 import { CURRENCY, CurrencyCode } from '../constants/currency';
 import { COLOR } from '../constants/theme';
-import { KnownPerformance, MetricValue } from '../types';
+import { MetricValue, PerformanceWithMetrics } from '../types';
 import { isKnown } from '../utils/metrics';
 import { Card } from './ui/Card';
 
@@ -26,7 +26,7 @@ const getPercentage = (value: MetricValue) =>
 
 const isPerformanceItem = (item: PerformanceItem | null): item is PerformanceItem => item !== null;
 
-export const AgentPerformance = ({ performance }: { performance: KnownPerformance }) => {
+export const AgentPerformance = ({ performance }: { performance: PerformanceWithMetrics }) => {
   const { metrics, stats, currency } = performance;
 
   const performanceItems = useMemo<PerformanceItem[]>(() => {

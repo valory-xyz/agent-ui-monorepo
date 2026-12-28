@@ -206,6 +206,17 @@ describe('Agent profile state', () => {
     });
   });
 
+  it.each([
+    [FULL, mockPerformance],
+    [WAITING, noPerformance],
+  ])('takes empty details as an answer: %s', async (title, performance) => {
+    responses['/agent/details'] = null;
+    responses['/agent/performance'] = performance;
+    await renderPage();
+
+    expectState(title);
+  });
+
   describe('error', () => {
     it.each(['/agent/details', '/agent/performance'])(
       'shows the error card when only %s fails to load',
@@ -270,12 +281,13 @@ describe('Agent profile state', () => {
       expect(screen.getByText('~$0.13')).toBeInTheDocument();
     });
 
-    it('shows the metrics when the stats are missing', async () => {
-      responses['/agent/performance'] = { ...mockPerformance, stats: null };
+    it.each([[{}], [null]])('shows the metrics when the stats are %j', async (stats) => {
+      responses['/agent/performance'] = { ...mockPerformance, stats };
       await renderPage();
 
       expectState(FULL);
       expect(screen.getByText('Predictions made').parentElement).toHaveTextContent('n/a');
+      expect(screen.getByText('Will appear with the first resolved market.')).toBeInTheDocument();
     });
 
     it('keeps the dates row while both dates are missing', async () => {
@@ -444,6 +456,57 @@ describe('Agent profile state', () => {
 
       expect(screen.queryByText('Withdrawal failed')).toBeNull();
       expect(screen.getByText(text)).toBeInTheDocument();
+    });
+
+    it('does not bring the error back once the sale that followed it is done', async () => {
+      responses['/withdrawal'] = status('errored');
+      await renderPage();
+      await requestWithdrawal();
+      responses['/withdrawal'] = FAILS;
+      await requestWithdrawal();
+      responses['/withdrawal'] = status('selling');
+      await advance(THIRTY_SECONDS);
+      responses['/withdrawal'] = status('complete', [fill]);
+      await advance(THIRTY_SECONDS);
+
+      expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
+    });
+
+    describe('when the first request fails', () => {
+      beforeEach(() => {
+        responses['POST'] = FAILS;
+      });
+
+      it('shows the withdrawal if the agent started it anyway, up to its result', async () => {
+        responses['/withdrawal'] = status('armed');
+        await renderPage();
+        await requestWithdrawal();
+        expect(screen.getByText(/Withdrawal requested/)).toBeInTheDocument();
+
+        responses['/withdrawal'] = status('complete', [fill]);
+        await advance(THIRTY_SECONDS);
+        expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
+      });
+
+      it.each(['idle', 'complete'])('stays failed if the agent is still %s', async (mode) => {
+        responses['/withdrawal'] = status(mode);
+        await renderPage();
+        await requestWithdrawal();
+
+        expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+      });
+
+      it('stays closed when the status arrives after it was closed', async () => {
+        responses['/withdrawal'] = FAILS;
+        await renderPage();
+        await requestWithdrawal();
+        closeAlert();
+        responses['/withdrawal'] = status('idle');
+        await advance(THIRTY_SECONDS);
+
+        expect(screen.queryByText('Withdrawal failed')).toBeNull();
+        expect(withdrawButton()).toBeEnabled();
+      });
     });
   });
 });

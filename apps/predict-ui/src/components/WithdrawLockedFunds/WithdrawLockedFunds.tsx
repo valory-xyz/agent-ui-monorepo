@@ -218,7 +218,7 @@ type WithdrawLockedFundsProps = {
 };
 
 export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLockedFundsProps) => {
-  const { isLoading, isError, data, initiateWithdraw } = useWithdrawLockedFunds();
+  const { isLoading, isError, data, initiateWithdraw, clearError } = useWithdrawLockedFunds();
   const [dismissedResultKey, setDismissedResultKey] = useState<string | null>(null);
 
   const mode = data?.mode;
@@ -238,7 +238,8 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
 
   const handleDismiss = useCallback(() => {
     setDismissedResultKey(resultKey);
-  }, [resultKey]);
+    clearError();
+  }, [resultKey, clearError]);
 
   const renderBody = () => {
     // A partial sweep ends in mode=errored but with at least one filled position.

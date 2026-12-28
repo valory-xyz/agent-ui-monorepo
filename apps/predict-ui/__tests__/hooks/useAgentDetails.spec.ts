@@ -3,12 +3,14 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 
 import { useAgentDetails } from '../../src/hooks/useAgentDetails';
+import { createQueryClient } from '../../src/utils/queryClient';
 import { ALL_RETRIES } from '../mocks/retries';
 
-const createWrapper = () => {
-  const queryClient = new QueryClient({
+const createWrapper = (
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  }),
+) => {
   return ({ children }: { children: React.ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);
 };
@@ -96,6 +98,22 @@ describe('useAgentDetails', () => {
     // data.agentDetails remains undefined on failure; retry logic delays error state
     await waitFor(() => expect(result.current.data.agentDetails).toBeUndefined());
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/agent/details'));
+  });
+
+  it('logs the HTTP status of requests that keep failing', async () => {
+    jest.useFakeTimers();
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(jest.fn());
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: false, status: 503 });
+
+    renderHook(() => useAgentDetails(), { wrapper: createWrapper(createQueryClient()) });
+    await act(() => jest.advanceTimersByTimeAsync(ALL_RETRIES));
+
+    expect(consoleError.mock.calls.map(([, , error]) => error.message)).toEqual([
+      'Failed to fetch agent details: 503',
+      'Failed to fetch agent performance: 503',
+    ]);
+    consoleError.mockRestore();
+    jest.useRealTimers();
   });
 
   describe('agentDetailsState', () => {

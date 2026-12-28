@@ -41,9 +41,9 @@ export type AgentMetricsResponse = {
 
 export type RequestState = 'loading' | 'error' | 'loaded';
 
-export type KnownPerformance = AgentMetricsResponse & { metrics: AgentMetrics };
+export type PerformanceWithMetrics = AgentMetricsResponse & { metrics: AgentMetrics };
 
-/** What both requests answered; `null` for an empty body. */
+/** What both requests answered; `null` when the agent answers JSON `null`. */
 type ProfileData = {
   agentDetails: AgentDetailsResponse | null;
   performance: AgentMetricsResponse | null;
@@ -52,7 +52,7 @@ type ProfileData = {
 export type Profile =
   | { state: 'loading' | 'error'; data: Partial<ProfileData> }
   | { state: 'waiting'; data: ProfileData }
-  | { state: 'full'; data: ProfileData & { performance: KnownPerformance } };
+  | { state: 'full'; data: ProfileData & { performance: PerformanceWithMetrics } };
 
 export type PredictionStatus = 'pending' | 'won' | 'lost' | 'invalid';
 

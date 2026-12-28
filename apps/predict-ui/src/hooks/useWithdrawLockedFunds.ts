@@ -1,7 +1,7 @@
 import { API_V1, THIRTY_SECONDS } from '@agent-ui-monorepo/util-constants-and-types';
 import { delay, devMock, exponentialBackoffDelay } from '@agent-ui-monorepo/util-functions';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { REACT_QUERY_KEYS } from '../constants/reactQueryKeys';
 import { mockWithdrawalStatus } from '../mocks/mockWithdrawal';
@@ -32,7 +32,7 @@ const armWithdrawal = async (): Promise<WithdrawalStatus> => {
   if (mock !== null) return mock;
 
   const response = await fetch(`${API_V1}/withdrawal`, { method: 'POST' });
-  if (!response.ok) throw new Error('Failed to arm withdrawal.');
+  if (!response.ok) throw new Error(`Failed to arm withdrawal: ${response.status}`);
   return response.json();
 };
 
@@ -76,6 +76,8 @@ export const useWithdrawLockedFunds = () => {
     },
     onError: (error) => {
       console.error('Error arming withdrawal:', error);
+      // The agent may have started the withdrawal even if its reply was lost.
+      setHasArmed(true);
     },
   });
 
@@ -87,9 +89,15 @@ export const useWithdrawLockedFunds = () => {
   // A finished sweep, or a later sale, changes funds_locked_in_markets.
   const mode = data?.mode;
   const fillsCount = data?.fills.length;
+  const previousMode = useRef(mode);
   useEffect(() => {
-    // A newer status outdates the error of an earlier request, but not of one still pending.
-    if (!queryClient.isMutating({ mutationKey: [REACT_QUERY_KEYS.WITHDRAW_INITIATE] })) {
+    const isFirstStatus = previousMode.current === undefined;
+    previousMode.current = mode;
+    const isRequestPending = queryClient.isMutating({
+      mutationKey: [REACT_QUERY_KEYS.WITHDRAW_INITIATE],
+    });
+    // Only a change of status outdates the error of a settled request.
+    if (!isFirstStatus && !isRequestPending) {
       resetMutation();
     }
     if (isFinishedMode(mode)) {
@@ -102,5 +110,6 @@ export const useWithdrawLockedFunds = () => {
     isError: isArmError,
     data,
     initiateWithdraw,
+    clearError: resetMutation,
   };
 };

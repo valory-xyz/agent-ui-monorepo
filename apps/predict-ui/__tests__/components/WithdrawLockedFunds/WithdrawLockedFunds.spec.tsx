@@ -57,6 +57,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Withdraw funds locked in markets')).toBeInTheDocument();
@@ -76,6 +77,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(status),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Danger zone')).toBeInTheDocument();
@@ -87,6 +89,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       const pillRules = styledRulesFor(screen.getByText('Danger zone'));
@@ -104,6 +107,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       const button = screen.getByRole('button', { name: /sell positions and withdraw/i });
@@ -123,6 +127,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ marketName: 'Omen' });
       expect(screen.getByText(/Closes all open positions on Omen/)).toBeInTheDocument();
@@ -136,6 +141,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'idle' }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Open positions value')).toBeInTheDocument();
@@ -149,6 +155,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'idle' }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ lockedAmount: 0 });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeDisabled();
@@ -160,6 +167,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: undefined,
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(
@@ -174,6 +182,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(),
         initiateWithdraw,
+        clearError: jest.fn(),
       });
       renderCard();
       fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
@@ -187,6 +196,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(),
         initiateWithdraw,
+        clearError: jest.fn(),
       });
       renderCard();
       fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
@@ -201,6 +211,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'armed' }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       const { container } = renderCard();
       expect(
@@ -222,6 +233,7 @@ describe('WithdrawLockedFunds', () => {
           positions_total: 7,
         }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(
@@ -237,6 +249,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'complete', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
@@ -250,6 +263,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'complete', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       closeAlert();
@@ -267,6 +281,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(status),
         initiateWithdraw: jest.fn().mockResolvedValue(undefined),
+        clearError: jest.fn(),
       });
     // A new element each time: React skips a re-render with the same one.
     const card = () => <WithdrawLockedFunds lockedAmount={120.32} marketName="Polymarket" />;
@@ -325,6 +340,7 @@ describe('WithdrawLockedFunds', () => {
           isError: false,
           data: buildStatus({ mode: 'complete' }),
           initiateWithdraw: () => request,
+          clearError: jest.fn(),
         });
         render(card());
         closeAlert();
@@ -345,6 +361,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored', positions_stuck: 2, fills: [] }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
@@ -359,6 +376,7 @@ describe('WithdrawLockedFunds', () => {
         isError: true,
         data: undefined,
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
@@ -371,6 +389,7 @@ describe('WithdrawLockedFunds', () => {
         isError: true,
         data: undefined,
         initiateWithdraw,
+        clearError: jest.fn(),
       });
       renderCard();
       fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
@@ -383,6 +402,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored' }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       const { container } = renderCard();
       closeAlert();
@@ -400,6 +420,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored' }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ lockedAmount: 0 });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeDisabled();
@@ -419,6 +440,7 @@ describe('WithdrawLockedFunds', () => {
           fills: [fakeFill, fakeFill],
         }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Partial withdrawal completed')).toBeInTheDocument();
@@ -439,6 +461,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored', positions_stuck: 3, fills: [] }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
@@ -451,6 +474,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       closeAlert();
@@ -465,6 +489,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
         initiateWithdraw,
+        clearError: jest.fn(),
       });
       renderCard();
       fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
@@ -477,6 +502,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ lockedAmount: 0 });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeDisabled();
@@ -490,6 +516,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'idle' }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ lockedAmount: undefined });
       expect(screen.getByText(/Sell all existing positions on Polymarket/)).toBeInTheDocument();
@@ -503,6 +530,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'idle' }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ lockedAmount });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeEnabled();
@@ -514,6 +542,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'selling' }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ lockedAmount: undefined });
       expect(
@@ -528,6 +557,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ lockedAmount: undefined });
       expect(screen.getByText('Partial withdrawal completed')).toBeInTheDocument();
@@ -540,6 +570,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus({ mode: 'errored', fills: [] }),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard({ lockedAmount: undefined });
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
@@ -558,6 +589,7 @@ describe('WithdrawLockedFunds', () => {
         isError: false,
         data: buildStatus(status),
         initiateWithdraw: jest.fn(),
+        clearError: jest.fn(),
       });
       renderCard();
       const button = screen.getByRole('button', {
