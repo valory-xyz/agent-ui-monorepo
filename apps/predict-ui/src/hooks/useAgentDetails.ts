@@ -60,11 +60,14 @@ const getProfile = (queryClient: QueryClient): Profile => {
 
   const requestStates = [getRequestState(details), getRequestState(performance)];
   if (requestStates.includes('error')) return { state: 'error', data };
-  if (!data.performance || requestStates.includes('loading')) return { state: 'loading', data };
+  if (requestStates.includes('loading')) return { state: 'loading', data };
 
   // Not funds_locked_in_markets: after a withdrawal an unindexed agent can have only that.
-  const { all_time_funds_used, all_time_profit, roi } = data.performance.metrics;
-  if ([all_time_funds_used, all_time_profit, roi].some(isKnown)) {
+  const metrics = data.performance?.metrics;
+  const hasNumbers = [metrics?.all_time_funds_used, metrics?.all_time_profit, metrics?.roi].some(
+    isKnown,
+  );
+  if (data.performance && hasNumbers) {
     return { state: 'full', data: { ...data, performance: data.performance } };
   }
 

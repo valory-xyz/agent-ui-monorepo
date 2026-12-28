@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 
 import { useAgentDetails } from '../../src/hooks/useAgentDetails';
+import { ALL_RETRIES } from '../mocks/retries';
 
 const createWrapper = () => {
   const queryClient = new QueryClient({
@@ -98,7 +99,6 @@ describe('useAgentDetails', () => {
   });
 
   describe('agentDetailsState', () => {
-    const ALL_RETRIES = 32_000;
     const PENDING = new Promise(jest.fn());
 
     beforeEach(() => jest.useFakeTimers());

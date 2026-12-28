@@ -10,6 +10,7 @@ import { getMockProfitOverTime } from '../../src/mocks/mockProfitOverTime';
 import { mockTradeHistory } from '../../src/mocks/mockTradeHistory';
 import { mockTradingDetails } from '../../src/mocks/mockTradingDetails';
 import { mockWithdrawalStatus } from '../../src/mocks/mockWithdrawal';
+import { ALL_RETRIES } from '../mocks/retries';
 
 jest.mock('../../src/utils/agentMap', () => ({}));
 
@@ -21,8 +22,6 @@ const setAgent = (isPolystratAgent: boolean) =>
   });
 
 const FAILS = Symbol('fails');
-/** Longer than the five retries of a failing request (1 + 2 + 4 + 8 + 16 s). */
-const ALL_RETRIES = 32_000;
 
 const withoutValues = (data: object) =>
   Object.fromEntries(Object.keys(data).map((key) => [key, null]));
@@ -141,6 +140,17 @@ describe('Agent profile state', () => {
     });
 
     it.each([
+      ['no body', null],
+      ['no metrics', { ...mockPerformance, metrics: null }],
+    ])('waits when the performance response has %s', async (_, body) => {
+      responses['/agent/performance'] = body;
+      await renderPage();
+
+      expectState(WAITING);
+      expectUsableWithdrawCard();
+    });
+
+    it.each([
       ['created_at', 'Created:', 'Last active:'],
       ['last_active_at', 'Last active:', 'Created:'],
     ] as const)('shows the dates row when only %s is known', async (key, known, missing) => {
@@ -194,8 +204,10 @@ describe('Agent profile state', () => {
       async (path) => {
         responses[path] = FAILS;
         const { container } = await renderPage();
+        await advance(ALL_RETRIES - 2000);
         expect(container.querySelector('.ant-skeleton')).toBeInTheDocument();
-        await advance(ALL_RETRIES);
+        expect(screen.queryByText(ERROR)).toBeNull();
+        await advance(2000);
 
         expectState(ERROR);
         expectUsableWithdrawCard();
@@ -344,7 +356,9 @@ describe('Agent profile state', () => {
       });
       await requestWithdrawal();
       responses['/withdrawal'] = status('errored', [fill, fill]);
+      const performanceRequests = countRequests('/agent/performance');
       await advance(THIRTY_SECONDS);
+      expect(countRequests('/agent/performance')).toBe(performanceRequests + 1);
       expect(withdrawButton()).toHaveClass('ant-btn-loading');
       failRequest();
       await advance(100);

@@ -553,11 +553,15 @@ describe('WithdrawLockedFunds', () => {
   });
 
   describe('loading state propagation', () => {
-    it('shows the initiate button in loading state while the hook reports loading', () => {
+    it.each<[string, Partial<WithdrawalStatus>]>([
+      ['idle', { mode: 'idle' }],
+      ['partial', { mode: 'errored', fills: [fakeFill] }],
+      ['errored', { mode: 'errored' }],
+    ])('shows the button loading in the %s state while a request is pending', (_, status) => {
       mockedHook.mockReturnValue({
         isLoading: true,
         isError: false,
-        data: buildStatus({ mode: 'idle' }),
+        data: buildStatus(status),
         initiateWithdraw: jest.fn(),
       });
       renderCard();

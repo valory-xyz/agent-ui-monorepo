@@ -13,7 +13,7 @@ describe('createQueryClient', () => {
       retry: false,
     });
 
-    expect(consoleError).toHaveBeenCalledWith('Error fetching agentPerformance:', error);
+    expect(consoleError).toHaveBeenCalledWith('Error fetching', ['agentPerformance'], error);
     expect(queryClient.getQueryData(['agentPerformance'])).toBe('old numbers');
     consoleError.mockRestore();
   });
