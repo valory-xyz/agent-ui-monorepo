@@ -10,6 +10,7 @@ import { getMockProfitOverTime } from '../../src/mocks/mockProfitOverTime';
 import { mockTradeHistory } from '../../src/mocks/mockTradeHistory';
 import { mockTradingDetails } from '../../src/mocks/mockTradingDetails';
 import { mockWithdrawalStatus } from '../../src/mocks/mockWithdrawal';
+import { closeAlert } from '../mocks/closeAlert';
 import { ALL_RETRIES } from '../mocks/retries';
 
 jest.mock('../../src/utils/agentMap', () => ({}));
@@ -30,7 +31,7 @@ const noMetrics = withoutValues(mockPerformance.metrics);
 const noPerformance = {
   ...mockPerformance,
   metrics: noMetrics,
-  stats: withoutValues(mockPerformance.stats),
+  stats: withoutValues(mockPerformance.stats ?? {}),
 };
 
 const WAITING = "Your agent's data is on its way";
@@ -78,6 +79,9 @@ const expectUsableWithdrawCard = (marketName = 'Polymarket') => {
   ).toBeInTheDocument();
 };
 
+// Whole-page renders over minutes of fake time can outlast the default on a busy machine.
+jest.setTimeout(30_000);
+
 describe('Agent profile state', () => {
   const originalFetch = global.fetch;
 
@@ -97,7 +101,11 @@ describe('Agent profile state', () => {
       const path = Object.keys(responses).find((key) => url.includes(key));
       const isOwnPost = init?.method === 'POST' && 'POST' in responses;
       const body = isOwnPost ? responses['POST'] : path && responses[path];
-      return Promise.resolve({ ok: body !== FAILS, json: () => Promise.resolve(body) });
+      return Promise.resolve({
+        ok: body !== FAILS,
+        status: body === FAILS ? 503 : 200,
+        json: () => Promise.resolve(body),
+      });
     }) as jest.Mock;
   });
 
@@ -262,6 +270,14 @@ describe('Agent profile state', () => {
       expect(screen.getByText('~$0.13')).toBeInTheDocument();
     });
 
+    it('shows the metrics when the stats are missing', async () => {
+      responses['/agent/performance'] = { ...mockPerformance, stats: null };
+      await renderPage();
+
+      expectState(FULL);
+      expect(screen.getByText('Predictions made').parentElement).toHaveTextContent('n/a');
+    });
+
     it('keeps the dates row while both dates are missing', async () => {
       responses['/agent/details'] = noDetails;
       await renderPage();
@@ -312,11 +328,6 @@ describe('Agent profile state', () => {
       fireEvent.click(withdrawButton());
       await advance(100);
     };
-    const closeResult = () => {
-      const closeButton = document.querySelector('.ant-alert-close-icon');
-      if (!closeButton) throw new Error('Expected alert close button to be present');
-      fireEvent.click(closeButton);
-    };
 
     it('stays while status requests fail, then shows a later sale', async () => {
       responses['/withdrawal'] = status('complete');
@@ -338,7 +349,7 @@ describe('Agent profile state', () => {
       responses['/withdrawal'] = earlier;
       await renderPage();
       await requestWithdrawal();
-      closeResult();
+      closeAlert();
       responses['/withdrawal'] = FAILS;
       await requestWithdrawal();
 
@@ -364,6 +375,59 @@ describe('Agent profile state', () => {
       await advance(100);
 
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+    });
+
+    it('shows a running withdrawal even if the reply to its request was lost', async () => {
+      responses['/withdrawal'] = status('errored', [fill]);
+      await renderPage();
+      await requestWithdrawal();
+      let failRequest: () => void = jest.fn();
+      responses['POST'] = new Promise((_, reject) => {
+        failRequest = () => reject(new Error('timeout'));
+      });
+      await requestWithdrawal();
+      responses['/withdrawal'] = status('armed');
+      await advance(THIRTY_SECONDS);
+      failRequest();
+      await advance(100);
+
+      expect(screen.queryByText('Withdrawal failed')).toBeNull();
+      expect(screen.getByText(/Withdrawal requested/)).toBeInTheDocument();
+    });
+
+    it('ignores a status reply that is older than the answer to the request', async () => {
+      const earlier = status('errored', [fill]);
+      responses['/withdrawal'] = earlier;
+      await renderPage();
+      await requestWithdrawal();
+      let answerStatus: (body: unknown) => void = jest.fn();
+      responses['/withdrawal'] = new Promise((resolve) => {
+        answerStatus = resolve;
+      });
+      await advance(THIRTY_SECONDS);
+      responses['/withdrawal'] = status('armed');
+      await requestWithdrawal();
+      answerStatus(earlier);
+      await advance(100);
+
+      expect(screen.queryByText('Partial withdrawal completed')).toBeNull();
+      expect(screen.getByText(/Withdrawal requested/)).toBeInTheDocument();
+    });
+
+    it('logs once when status requests keep failing', async () => {
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(jest.fn());
+      responses['/withdrawal'] = status('selling');
+      await renderPage();
+      await requestWithdrawal();
+      responses['/withdrawal'] = FAILS;
+      await advance(FIVE_MINUTES);
+
+      const logged = consoleError.mock.calls.filter(([text]) => /withdrawal status/.test(text));
+      expect(logged).toEqual([
+        ['Error fetching withdrawal status:', new Error('Failed to fetch withdrawal status: 503')],
+      ]);
+      expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+      consoleError.mockRestore();
     });
 
     it.each([

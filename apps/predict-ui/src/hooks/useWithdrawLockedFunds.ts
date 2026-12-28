@@ -23,7 +23,7 @@ const fetchWithdrawalStatus = async (): Promise<WithdrawalStatus> => {
   if (mock !== null) return mock;
 
   const response = await fetch(`${API_V1}/withdrawal`);
-  if (!response.ok) throw new Error('Failed to fetch withdrawal status.');
+  if (!response.ok) throw new Error(`Failed to fetch withdrawal status: ${response.status}`);
   return response.json();
 };
 
@@ -42,7 +42,7 @@ export const useWithdrawLockedFunds = () => {
   // Until then, the page does not hit the withdrawal API.
   const [hasArmed, setHasArmed] = useState(false);
 
-  const { data } = useQuery<WithdrawalStatus>({
+  const { data, failureCount, failureReason } = useQuery<WithdrawalStatus>({
     queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS],
     queryFn: fetchWithdrawalStatus,
     enabled: hasArmed,
@@ -53,6 +53,11 @@ export const useWithdrawLockedFunds = () => {
     retryDelay: exponentialBackoffDelay,
   });
 
+  // Endless retries never reach the query cache's onError, so log the first failure here.
+  useEffect(() => {
+    if (failureCount === 1) console.error('Error fetching withdrawal status:', failureReason);
+  }, [failureCount, failureReason]);
+
   const {
     isPending: isArming,
     isError: isArmError,
@@ -61,7 +66,9 @@ export const useWithdrawLockedFunds = () => {
   } = useMutation<WithdrawalStatus>({
     mutationKey: [REACT_QUERY_KEYS.WITHDRAW_INITIATE],
     mutationFn: armWithdrawal,
-    onSuccess: (response) => {
+    onSuccess: async (response) => {
+      // A status reply still on its way is older than this answer.
+      await queryClient.cancelQueries({ queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS] });
       // POST returns the full status — push it into the query cache so the UI
       // reflects the new mode immediately without waiting for the next poll tick.
       queryClient.setQueryData<WithdrawalStatus>([REACT_QUERY_KEYS.WITHDRAW_STATUS], response);

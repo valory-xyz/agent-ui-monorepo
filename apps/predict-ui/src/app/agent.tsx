@@ -85,11 +85,11 @@ const AgentNotFound = () => (
 );
 
 type AgentLayoutProps = {
-  agentDetails?: AgentDetailsResponse;
+  agentDetails?: AgentDetailsResponse | null;
   /** Section rendered between the agent details and the strategy card. */
   children: ReactNode;
   hideMissingDates?: boolean;
-  lockedAmount?: MetricValue;
+  lockedAmount: MetricValue;
 };
 
 const AgentLayout = ({
@@ -132,7 +132,7 @@ export const Agent = () => {
     if (!agentDetails) return <AgentNotFound />;
 
     return (
-      <AgentLayout agentDetails={agentDetails}>
+      <AgentLayout agentDetails={agentDetails} lockedAmount={undefined}>
         <MetricsUnavailable agentSafeAddress={agentDetails.id} />
       </AgentLayout>
     );

@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 
 import { CURRENCY, CurrencyCode } from '../constants/currency';
 import { COLOR } from '../constants/theme';
-import { AgentMetricsResponse, MetricValue } from '../types';
+import { KnownPerformance, MetricValue } from '../types';
 import { isKnown } from '../utils/metrics';
 import { Card } from './ui/Card';
 
@@ -26,7 +26,7 @@ const getPercentage = (value: MetricValue) =>
 
 const isPerformanceItem = (item: PerformanceItem | null): item is PerformanceItem => item !== null;
 
-export const AgentPerformance = ({ performance }: { performance: AgentMetricsResponse }) => {
+export const AgentPerformance = ({ performance }: { performance: KnownPerformance }) => {
   const { metrics, stats, currency } = performance;
 
   const performanceItems = useMemo<PerformanceItem[]>(() => {
@@ -53,16 +53,16 @@ export const AgentPerformance = ({ performance }: { performance: AgentMetricsRes
       },
       {
         title: 'Predictions made',
-        value: isKnown(stats.predictions_made)
+        value: isKnown(stats?.predictions_made)
           ? Intl.NumberFormat('en-US').format(stats.predictions_made)
           : NA,
       },
       {
         title: 'Prediction accuracy',
-        value: isKnown(stats.prediction_accuracy)
+        value: isKnown(stats?.prediction_accuracy)
           ? getPercentage(stats.prediction_accuracy)
           : 'Will appear with the first resolved market.',
-        variant: isKnown(stats.prediction_accuracy) ? 'title' : 'text',
+        variant: isKnown(stats?.prediction_accuracy) ? 'title' : 'text',
       },
     ];
 

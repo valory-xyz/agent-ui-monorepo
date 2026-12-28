@@ -32,27 +32,28 @@ const mockAgentDetails = {
   last_active_at: '2024-06-01T00:00:00Z',
 };
 
-const mockPerformance = {
-  agent_id: '0xabc',
-  window: 'lifetime',
-  currency: 'USD',
-  metrics: {
-    all_time_funds_used: 20,
-    all_time_profit: 2,
-    funds_locked_in_markets: 0.1,
-    available_funds: 10,
-    roi: 0.1,
-  },
-  stats: { predictions_made: 100, prediction_accuracy: 0.5 },
-};
-
-const mockUseAgentDetails = (overrides: Record<string, unknown> = {}) =>
-  (useAgentDetails as jest.Mock).mockReturnValue({
+const mockUseAgentDetails = (
+  details: ReturnType<typeof useAgentDetails> = {
     state: 'full',
     agentDetailsState: 'loaded',
-    data: { agentDetails: mockAgentDetails, performance: mockPerformance },
-    ...overrides,
-  });
+    data: {
+      agentDetails: mockAgentDetails,
+      performance: {
+        agent_id: '0xabc',
+        window: 'lifetime',
+        currency: 'USD',
+        metrics: {
+          all_time_funds_used: 20,
+          all_time_profit: 2,
+          funds_locked_in_markets: 0.1,
+          available_funds: 10,
+          roi: 0.1,
+        },
+        stats: { predictions_made: 100, prediction_accuracy: 0.5 },
+      },
+    },
+  },
+) => jest.mocked(useAgentDetails).mockReturnValue(details);
 
 // Metrics-unavailable state (ARE_POLYSTRAT_METRICS_AVAILABLE mocked to false).
 describe('Agent – polystrat agent, metrics unavailable', () => {
@@ -92,7 +93,8 @@ describe('Agent – polystrat agent, metrics unavailable', () => {
   it('renders the card when performance is missing (performance query failed)', () => {
     mockUseAgentDetails({
       state: 'error',
-      data: { agentDetails: mockAgentDetails, performance: undefined },
+      agentDetailsState: 'loaded',
+      data: { agentDetails: mockAgentDetails },
     });
     render(<Agent />, { wrapper: createWrapper() });
     expect(screen.getByText('Activity data unavailable in this app version')).toBeInTheDocument();
@@ -101,26 +103,22 @@ describe('Agent – polystrat agent, metrics unavailable', () => {
   });
 
   it('shows the loader while only the agent-details query is loading', () => {
-    mockUseAgentDetails({
-      agentDetailsState: 'loading',
-      data: { agentDetails: undefined, performance: undefined },
-    });
+    mockUseAgentDetails({ state: 'loading', agentDetailsState: 'loading', data: {} });
     const { container } = render(<Agent />, { wrapper: createWrapper() });
     expect(container.querySelector('.ant-skeleton')).toBeInTheDocument();
   });
 
   it('shows the error state when the agent-details query errors', () => {
-    mockUseAgentDetails({
-      agentDetailsState: 'error',
-      data: { agentDetails: undefined, performance: undefined },
-    });
+    mockUseAgentDetails({ state: 'error', agentDetailsState: 'error', data: {} });
     render(<Agent />, { wrapper: createWrapper() });
     expect(screen.getByText('Error loading data')).toBeInTheDocument();
   });
 
   it('shows not-found when agent details are missing', () => {
     mockUseAgentDetails({
-      data: { agentDetails: undefined, performance: undefined },
+      state: 'waiting',
+      agentDetailsState: 'loaded',
+      data: { agentDetails: null, performance: null },
     });
     render(<Agent />, { wrapper: createWrapper() });
     expect(screen.getByText('404 | Agent not found')).toBeInTheDocument();

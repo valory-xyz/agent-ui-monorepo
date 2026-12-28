@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { AgentPerformance } from '../../src/components/Performance';
-import { AgentMetricsResponse } from '../../src/types';
+import { KnownPerformance } from '../../src/types';
 
-const mockPerformance: AgentMetricsResponse = {
+const mockPerformance: KnownPerformance = {
   agent_id: 'agent_123',
   window: 'lifetime',
   currency: 'USD',
@@ -49,7 +49,7 @@ describe('AgentPerformance', () => {
   });
 
   it('shows text variant message when prediction_accuracy is null', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: KnownPerformance = {
       ...mockPerformance,
       stats: { ...mockPerformance.stats, prediction_accuracy: null },
     };
@@ -58,7 +58,7 @@ describe('AgentPerformance', () => {
   });
 
   it('shows "0.00%" when prediction_accuracy is 0', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: KnownPerformance = {
       ...mockPerformance,
       stats: { ...mockPerformance.stats, prediction_accuracy: 0 },
     };
@@ -67,7 +67,7 @@ describe('AgentPerformance', () => {
   });
 
   it('shows "0" when predictions_made is 0', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: KnownPerformance = {
       ...mockPerformance,
       stats: { ...mockPerformance.stats, predictions_made: 0 },
     };
@@ -76,15 +76,15 @@ describe('AgentPerformance', () => {
   });
 
   it('falls back to "$" for an unknown currency code at runtime', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: KnownPerformance = {
       ...mockPerformance,
-      currency: 'XYZ' as unknown as AgentMetricsResponse['currency'],
+      currency: 'XYZ' as unknown as KnownPerformance['currency'],
     };
     expect(() => render(<AgentPerformance performance={perf} />)).not.toThrow();
     expect(screen.getByText('Performance')).toBeInTheDocument();
   });
 
-  const renderWithMetrics = (metrics: Partial<AgentMetricsResponse['metrics']>) =>
+  const renderWithMetrics = (metrics: Partial<KnownPerformance['metrics']>) =>
     render(
       <AgentPerformance
         performance={{ ...mockPerformance, metrics: { ...mockPerformance.metrics, ...metrics } }}
@@ -129,7 +129,7 @@ describe('AgentPerformance', () => {
   });
 
   it('renders with all zero metric values', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: KnownPerformance = {
       ...mockPerformance,
       metrics: {
         all_time_funds_used: 0,

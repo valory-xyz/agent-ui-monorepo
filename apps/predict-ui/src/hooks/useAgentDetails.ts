@@ -16,35 +16,28 @@ import { isKnown } from '../utils/metrics';
 
 const detailsQuery = queryOptions({
   queryKey: [REACT_QUERY_KEYS.AGENT_DETAILS],
-  queryFn: async (): Promise<AgentDetailsResponse> => {
+  queryFn: async (): Promise<AgentDetailsResponse | null> => {
     const mock = devMock(() => delay(mockAgentDetails));
     if (mock !== null) return mock;
 
     const response = await fetch(`${API_V1}/agent/details`);
-    if (!response.ok) throw new Error('Failed to fetch agent details');
+    if (!response.ok) throw new Error(`Failed to fetch agent details: ${response.status}`);
 
     return response.json();
   },
-  retry: 5,
-  retryDelay: exponentialBackoffDelay,
-  // The profile is read from the cache, so every change must re-render.
-  notifyOnChangeProps: 'all',
 });
 
 const performanceQuery = queryOptions({
   queryKey: [REACT_QUERY_KEYS.PERFORMANCE],
-  queryFn: async (): Promise<AgentMetricsResponse> => {
+  queryFn: async (): Promise<AgentMetricsResponse | null> => {
     const mock = devMock(() => delay(mockPerformance));
     if (mock !== null) return mock;
 
     const response = await fetch(`${API_V1}/agent/performance`);
-    if (!response.ok) throw new Error('Failed to fetch agent performance');
+    if (!response.ok) throw new Error(`Failed to fetch agent performance: ${response.status}`);
 
     return response.json();
   },
-  retry: 5,
-  retryDelay: exponentialBackoffDelay,
-  notifyOnChangeProps: 'all',
 });
 
 const getRequestState = (query: QueryState<unknown> | undefined): RequestState => {
@@ -56,32 +49,42 @@ const getRequestState = (query: QueryState<unknown> | undefined): RequestState =
 const getProfile = (queryClient: QueryClient): Profile => {
   const details = queryClient.getQueryState(detailsQuery.queryKey);
   const performance = queryClient.getQueryState(performanceQuery.queryKey);
-  const data = { agentDetails: details?.data, performance: performance?.data };
 
-  const requestStates = [getRequestState(details), getRequestState(performance)];
-  if (requestStates.includes('error')) return { state: 'error', data };
-  if (requestStates.includes('loading')) return { state: 'loading', data };
+  if (details?.data === undefined || performance?.data === undefined) {
+    const hasFailed = [details, performance].some((query) => getRequestState(query) === 'error');
+    return {
+      state: hasFailed ? 'error' : 'loading',
+      data: { agentDetails: details?.data, performance: performance?.data },
+    };
+  }
 
+  const data = { agentDetails: details.data, performance: performance.data };
   // Not funds_locked_in_markets: after a withdrawal an unindexed agent can have only that.
   const metrics = data.performance?.metrics;
   const hasNumbers = [metrics?.all_time_funds_used, metrics?.all_time_profit, metrics?.roi].some(
     isKnown,
   );
-  if (data.performance && hasNumbers) {
-    return { state: 'full', data: { ...data, performance: data.performance } };
+  if (data.performance && metrics && hasNumbers) {
+    return { state: 'full', data: { ...data, performance: { ...data.performance, metrics } } };
   }
 
-  const hasFailedRefresh = details?.status === 'error' || performance?.status === 'error';
+  const hasFailedRefresh = details.status === 'error' || performance.status === 'error';
   return { state: hasFailedRefresh ? 'error' : 'waiting', data };
 };
 
 export const useAgentDetails = () => {
   const queryClient = useQueryClient();
-  const refetchInterval = () =>
-    getProfile(queryClient).state === 'error' ? THIRTY_SECONDS : FIVE_MINUTES;
+  const sharedOptions = {
+    refetchInterval: () =>
+      getProfile(queryClient).state === 'error' ? THIRTY_SECONDS : FIVE_MINUTES,
+    retry: 5,
+    retryDelay: exponentialBackoffDelay,
+    // The profile is read from the cache, so every change must re-render.
+    notifyOnChangeProps: 'all' as const,
+  };
 
-  useQuery({ ...detailsQuery, refetchInterval });
-  useQuery({ ...performanceQuery, refetchInterval });
+  useQuery({ ...detailsQuery, ...sharedOptions });
+  useQuery({ ...performanceQuery, ...sharedOptions });
 
   return {
     ...getProfile(queryClient),

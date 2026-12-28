@@ -1,6 +1,6 @@
-import { AgentMetricsResponse } from '../types';
+import { KnownPerformance } from '../types';
 
-export const mockPerformance: AgentMetricsResponse = {
+export const mockPerformance: KnownPerformance = {
   agent_id: 'agent_123',
   window: 'lifetime',
   currency: 'USD',

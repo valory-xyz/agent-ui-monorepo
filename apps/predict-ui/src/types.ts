@@ -19,31 +19,40 @@ export type AgentWindow = '7d' | '30d' | '90d' | 'lifetime';
 /** `null` or `undefined` while the agent has no data for it. */
 export type MetricValue = number | null | undefined;
 
+type AgentMetrics = {
+  all_time_funds_used?: MetricValue;
+  all_time_profit?: MetricValue;
+  funds_locked_in_markets?: MetricValue;
+  available_funds?: MetricValue;
+  roi?: MetricValue;
+};
+
 export type AgentMetricsResponse = {
   agent_id: string;
   window: AgentWindow;
   currency: 'USD'; // other currencies may be added in the future
-  metrics: {
-    all_time_funds_used?: MetricValue;
-    all_time_profit?: MetricValue;
-    funds_locked_in_markets?: MetricValue;
-    available_funds?: MetricValue;
-    roi?: MetricValue;
-  };
+  metrics: AgentMetrics | null;
   stats: {
     predictions_made?: MetricValue;
     /** 0-1 (e.g. 0.53 = 53%). */
     prediction_accuracy?: MetricValue;
-  };
+  } | null;
 };
 
 export type RequestState = 'loading' | 'error' | 'loaded';
 
-type ProfileData = { agentDetails?: AgentDetailsResponse; performance?: AgentMetricsResponse };
+export type KnownPerformance = AgentMetricsResponse & { metrics: AgentMetrics };
+
+/** What both requests answered; `null` for an empty body. */
+type ProfileData = {
+  agentDetails: AgentDetailsResponse | null;
+  performance: AgentMetricsResponse | null;
+};
 
 export type Profile =
-  | { state: 'loading' | 'error' | 'waiting'; data: ProfileData }
-  | { state: 'full'; data: ProfileData & { performance: AgentMetricsResponse } };
+  | { state: 'loading' | 'error'; data: Partial<ProfileData> }
+  | { state: 'waiting'; data: ProfileData }
+  | { state: 'full'; data: ProfileData & { performance: KnownPerformance } };
 
 export type PredictionStatus = 'pending' | 'won' | 'lost' | 'invalid';
 

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { WithdrawLockedFunds } from '../../../src/components/WithdrawLockedFunds';
 import { useWithdrawLockedFunds } from '../../../src/hooks/useWithdrawLockedFunds';
 import { WithdrawalFill, WithdrawalStatus } from '../../../src/types';
+import { closeAlert } from '../../mocks/closeAlert';
 
 const fakeFill: WithdrawalFill = {
   token_id: '0xabc',
@@ -43,12 +44,6 @@ const styledRulesFor = (element: HTMLElement, selectorSuffix = '') => {
 
 const renderCard = (props?: Partial<React.ComponentProps<typeof WithdrawLockedFunds>>) =>
   render(<WithdrawLockedFunds lockedAmount={120.32} marketName="Polymarket" {...(props ?? {})} />);
-
-const closeAlert = () => {
-  const closeButton = document.querySelector('.ant-alert-close-icon');
-  if (!closeButton) throw new Error('Expected alert close button to be present');
-  fireEvent.click(closeButton);
-};
 
 describe('WithdrawLockedFunds', () => {
   beforeEach(() => {
