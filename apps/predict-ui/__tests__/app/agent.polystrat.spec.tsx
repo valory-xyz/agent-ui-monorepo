@@ -48,8 +48,7 @@ const mockPerformance = {
 
 const mockUseAgentDetails = (overrides: Record<string, unknown> = {}) =>
   (useAgentDetails as jest.Mock).mockReturnValue({
-    isLoading: false,
-    isError: false,
+    state: 'full',
     isAgentDetailsLoading: false,
     isAgentDetailsError: false,
     data: { agentDetails: mockAgentDetails, performance: mockPerformance },
@@ -86,7 +85,7 @@ describe('Agent – polystrat agent, metrics unavailable', () => {
   // when /agent/performance errors or is missing (subgraph not yet indexed).
   it('renders the card when performance is missing (performance query failed)', () => {
     mockUseAgentDetails({
-      isError: true, // combined error driven by the performance query
+      state: 'error', // driven by the performance query
       data: { agentDetails: mockAgentDetails, performance: undefined },
     });
     render(<Agent />, { wrapper: createWrapper() });

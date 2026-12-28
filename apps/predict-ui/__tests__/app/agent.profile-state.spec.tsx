@@ -1,0 +1,279 @@
+// The Profile tab's states, driven by the page's real requests.
+import { FIVE_MINUTES, THIRTY_SECONDS } from '@agent-ui-monorepo/util-constants-and-types';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+
+import { Agent } from '../../src/app/agent';
+import { getMockLeaderboard } from '../../src/mocks/mockLeaderboard';
+import { getMockProfitOverTime } from '../../src/mocks/mockProfitOverTime';
+import { mockTradeHistory } from '../../src/mocks/mockTradeHistory';
+import { mockTradingDetails } from '../../src/mocks/mockTradingDetails';
+import { mockWithdrawalStatus } from '../../src/mocks/mockWithdrawal';
+
+jest.mock('../../src/utils/agentMap', () => ({}));
+
+const setAgent = (isPolystratAgent: boolean) =>
+  Object.assign(jest.requireMock('../../src/utils/agentMap'), {
+    agentType: isPolystratAgent ? 'polystrat_trader' : 'omenstrat_trader',
+    isOmenstratAgent: !isPolystratAgent,
+    isPolystratAgent,
+  });
+
+const FAILS = Symbol('fails');
+/** Longer than the five retries of a failing request (1 + 2 + 4 + 8 + 16 s). */
+const ALL_RETRIES = 32_000;
+
+const noDetails = { id: null, created_at: null, last_active_at: null };
+const details = {
+  id: '0xabc',
+  created_at: '2024-01-01T00:00:00Z',
+  last_active_at: '2024-06-01T00:00:00Z',
+};
+
+const base = { agent_id: '0xabc', window: 'lifetime', currency: 'USD' };
+const noMetrics = {
+  all_time_funds_used: null,
+  all_time_profit: null,
+  funds_locked_in_markets: null,
+  available_funds: null,
+  roi: null,
+};
+const noStats = { predictions_made: null, prediction_accuracy: null };
+const noPerformance = { ...base, metrics: noMetrics, stats: noStats };
+const performance = {
+  ...base,
+  metrics: {
+    all_time_funds_used: 20,
+    all_time_profit: 2,
+    funds_locked_in_markets: 0.5,
+    available_funds: 10,
+    roi: 0.1,
+  },
+  stats: { predictions_made: 100, prediction_accuracy: 0.5 },
+};
+
+const WAITING = "Your agent's data is on its way";
+const ERROR = 'Error loading data';
+const FULL = 'Performance';
+
+let responses: Record<string, unknown>;
+
+const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+
+const renderPage = async () => {
+  const queryClient = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={queryClient}>
+      <Agent />
+    </QueryClientProvider>,
+  );
+  await advance(100);
+  return view;
+};
+
+const expectState = (title: string) => {
+  [WAITING, ERROR, FULL].forEach((other) => {
+    const card = screen.queryByText(other);
+    if (other === title) expect(card).toBeInTheDocument();
+    else expect(card).toBeNull();
+  });
+  const isFull = title === FULL;
+  ['Profit Over Time', 'Trade History'].forEach((section) =>
+    expect(screen.queryAllByText(section).length > 0).toBe(isFull),
+  );
+  expect(screen.queryAllByRole('heading', { name: 'Leaderboard' }).length > 0).toBe(isFull);
+};
+
+const withdrawButton = () => screen.getByRole('button', { name: /sell positions and withdraw/i });
+
+const expectUsableWithdrawCard = (marketName = 'Polymarket') => {
+  expect(withdrawButton()).toBeEnabled();
+  expect(screen.queryByText('Open positions value')).toBeNull();
+  expect(
+    screen.getByText(new RegExp(`Sell all existing positions on ${marketName}`)),
+  ).toBeInTheDocument();
+};
+
+describe('Agent profile state', () => {
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    setAgent(true);
+    responses = {
+      '/agent/details': details,
+      '/agent/performance': performance,
+      '/agent/leaderboard': getMockLeaderboard('30d'),
+      '/agent/profit-over-time': getMockProfitOverTime('lifetime'),
+      '/agent/prediction-history': mockTradeHistory,
+      '/agent/trading-details': mockTradingDetails,
+      '/withdrawal': mockWithdrawalStatus,
+    };
+    global.fetch = jest.fn((url: string) => {
+      const path = Object.keys(responses).find((key) => url.includes(key));
+      const body = path && responses[path];
+      return Promise.resolve({ ok: body !== FAILS, json: () => Promise.resolve(body) });
+    }) as jest.Mock;
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    global.fetch = originalFetch;
+  });
+
+  describe('waiting', () => {
+    it.each([
+      ['Polystrat', true, 'Polymarket'],
+      ['Omenstrat', false, 'Omen'],
+    ])('shows the waiting card for a %s agent without data', async (_, isPolystrat, market) => {
+      setAgent(isPolystrat);
+      responses['/agent/details'] = noDetails;
+      responses['/agent/performance'] = noPerformance;
+      await renderPage();
+
+      expectState(WAITING);
+      expect(
+        screen.getByText(
+          'Performance and trade history will appear here automatically. Your agent can keep trading in the meantime.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Created:')).toBeNull();
+      expect(screen.getByText(/strategy/i)).toBeInTheDocument();
+      expectUsableWithdrawCard(market);
+    });
+
+    it.each([
+      ['empty objects', {}],
+      ['only zero funds locked in markets', { ...noMetrics, funds_locked_in_markets: 0 }],
+      ['only some funds locked in markets', { ...noMetrics, funds_locked_in_markets: 3 }],
+    ])('waits when the metrics hold %s', async (_, metrics) => {
+      responses['/agent/performance'] = { ...base, metrics, stats: {} };
+      await renderPage();
+
+      expectState(WAITING);
+      expectUsableWithdrawCard();
+    });
+
+    it('shows the dates row when one date is known', async () => {
+      responses['/agent/details'] = { ...noDetails, last_active_at: details.last_active_at };
+      responses['/agent/performance'] = noPerformance;
+      await renderPage();
+
+      expect(screen.getByText('Created:').nextSibling).toHaveTextContent('n/a');
+      expect(screen.getByText('Last active:').nextSibling).toHaveTextContent('ago');
+    });
+
+    it('becomes the full page with dates within 5 minutes of the data arriving', async () => {
+      responses['/agent/details'] = noDetails;
+      responses['/agent/performance'] = noPerformance;
+      await renderPage();
+      responses['/agent/details'] = details;
+      responses['/agent/performance'] = performance;
+      await advance(FIVE_MINUTES);
+
+      expectState(FULL);
+      expect(screen.getByText('Created:').nextSibling).toHaveTextContent('ago');
+    });
+
+    it('becomes the error state when a refresh fails', async () => {
+      responses['/agent/performance'] = noPerformance;
+      await renderPage();
+      responses['/agent/performance'] = FAILS;
+      await advance(FIVE_MINUTES + ALL_RETRIES);
+
+      expectState(ERROR);
+    });
+  });
+
+  describe('error', () => {
+    it.each(['/agent/details', '/agent/performance'])(
+      'shows the error card when only %s fails to load',
+      async (path) => {
+        responses[path] = FAILS;
+        const { container } = await renderPage();
+        expect(container.querySelector('.ant-skeleton')).toBeInTheDocument();
+        await advance(ALL_RETRIES);
+
+        expectState(ERROR);
+        expectUsableWithdrawCard();
+        expect(screen.queryAllByText('Created:')).toHaveLength(path === '/agent/details' ? 0 : 1);
+      },
+    );
+
+    it('wins over a request that is still on its first try', async () => {
+      responses['/agent/details'] = FAILS;
+      responses['/agent/performance'] = new Promise(jest.fn());
+      await renderPage();
+      await advance(ALL_RETRIES);
+
+      expectState(ERROR);
+    });
+
+    it('stays while the failed request is retried', async () => {
+      responses['/agent/performance'] = FAILS;
+      await renderPage();
+      await advance(ALL_RETRIES);
+      responses['/agent/performance'] = new Promise(jest.fn());
+      await advance(THIRTY_SECONDS);
+
+      expectState(ERROR);
+    });
+
+    it.each([
+      ['full page', performance, FULL],
+      ['waiting state', noPerformance, WAITING],
+    ])('becomes the %s within 30 seconds of the requests answering', async (_, body, title) => {
+      responses['/agent/details'] = FAILS;
+      responses['/agent/performance'] = FAILS;
+      await renderPage();
+      await advance(ALL_RETRIES);
+      expectState(ERROR);
+      responses['/agent/details'] = details;
+      responses['/agent/performance'] = body;
+      await advance(THIRTY_SECONDS);
+
+      expectState(title);
+    });
+  });
+
+  describe('full', () => {
+    it('keeps the last numbers when a refresh fails', async () => {
+      await renderPage();
+      responses['/agent/details'] = FAILS;
+      responses['/agent/performance'] = FAILS;
+      await advance(FIVE_MINUTES + ALL_RETRIES);
+
+      expectState(FULL);
+      expect(screen.getByText('~$0.50')).toBeInTheDocument();
+    });
+
+    it.each(['all_time_funds_used', 'all_time_profit', 'roi'])(
+      'shows when %s is the only number, even if it is 0',
+      async (key) => {
+        responses['/agent/performance'] = {
+          ...noPerformance,
+          metrics: { ...noMetrics, [key]: 0 },
+        };
+        await renderPage();
+
+        expectState(FULL);
+        expectUsableWithdrawCard();
+      },
+    );
+  });
+
+  it('keeps a running withdrawal on the card when the state changes', async () => {
+    responses['/agent/performance'] = noPerformance;
+    responses['/withdrawal'] = { ...mockWithdrawalStatus, mode: 'selling' };
+    await renderPage();
+    fireEvent.click(withdrawButton());
+    await advance(100);
+    expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+
+    responses['/agent/performance'] = performance;
+    await advance(FIVE_MINUTES);
+
+    expectState(FULL);
+    expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+  });
+});

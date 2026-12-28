@@ -53,40 +53,27 @@ describe('Agent', () => {
     global.fetch = originalFetch;
   });
 
-  it('renders loading skeletons when isLoading=true', () => {
+  it('renders loading skeletons while loading', () => {
     (useAgentDetails as jest.Mock).mockReturnValue({
-      isLoading: true,
-      isError: false,
+      state: 'loading',
       data: { agentDetails: undefined, performance: undefined },
     });
     const { container } = render(<Agent />, { wrapper: createWrapper() });
     expect(container.querySelector('.ant-skeleton')).toBeInTheDocument();
   });
 
-  it('renders error state when isError=true', () => {
+  it('renders the error card in the error state', () => {
     (useAgentDetails as jest.Mock).mockReturnValue({
-      isLoading: false,
-      isError: true,
+      state: 'error',
       data: { agentDetails: undefined, performance: undefined },
     });
     render(<Agent />, { wrapper: createWrapper() });
     expect(screen.getByText('Error loading data')).toBeInTheDocument();
   });
 
-  it('renders not-found state when data is missing', () => {
-    (useAgentDetails as jest.Mock).mockReturnValue({
-      isLoading: false,
-      isError: false,
-      data: { agentDetails: undefined, performance: undefined },
-    });
-    render(<Agent />, { wrapper: createWrapper() });
-    expect(screen.getByText('404 | Agent not found')).toBeInTheDocument();
-  });
-
   it('renders full content when data is available', () => {
     (useAgentDetails as jest.Mock).mockReturnValue({
-      isLoading: false,
-      isError: false,
+      state: 'full',
       data: { agentDetails: mockAgentDetails, performance: mockPerformance },
     });
     render(<Agent />, { wrapper: createWrapper() });
@@ -95,8 +82,7 @@ describe('Agent', () => {
 
   it('renders the Leaderboard card between Performance and Profit Over Time', () => {
     (useAgentDetails as jest.Mock).mockReturnValue({
-      isLoading: false,
-      isError: false,
+      state: 'full',
       data: { agentDetails: mockAgentDetails, performance: mockPerformance },
     });
     render(<Agent />, { wrapper: createWrapper() });
@@ -126,8 +112,7 @@ describe('Agent', () => {
     });
     global.fetch = fetchMock;
     (useAgentDetails as jest.Mock).mockReturnValue({
-      isLoading: false,
-      isError: false,
+      state: 'full',
       data: { agentDetails: mockAgentDetails, performance: mockPerformance },
     });
     const queryClient = createQueryClient();

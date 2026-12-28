@@ -55,17 +55,17 @@ describe('useAgentDetails', () => {
 
     const { result } = renderHook(() => useAgentDetails(), { wrapper: createWrapper() });
 
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(result.current.state).toBe('full'));
 
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/agent/details'));
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/agent/performance'));
   });
 
-  it('returns isLoading=true initially', () => {
+  it('returns the loading state initially', () => {
     (global.fetch as jest.Mock).mockImplementation(() => new Promise(jest.fn()));
 
     const { result } = renderHook(() => useAgentDetails(), { wrapper: createWrapper() });
-    expect(result.current.isLoading).toBe(true);
+    expect(result.current.state).toBe('loading');
   });
 
   it('returns data after successful fetch', async () => {
@@ -81,7 +81,7 @@ describe('useAgentDetails', () => {
 
     const { result } = renderHook(() => useAgentDetails(), { wrapper: createWrapper() });
 
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(result.current.state).toBe('full'));
 
     expect(result.current.data.agentDetails).toEqual(mockAgentDetailsData);
     expect(result.current.data.performance).toEqual(mockPerformanceData);

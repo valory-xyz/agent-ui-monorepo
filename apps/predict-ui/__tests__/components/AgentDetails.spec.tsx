@@ -41,6 +41,12 @@ describe('AgentDetails', () => {
     expect(naElements.length).toBe(2);
   });
 
+  it('shows NA only for the missing date', () => {
+    render(<AgentDetails createdAt={null} lastActiveAt="2020-06-01T00:00:00Z" />);
+    expect(screen.getByText('Created:').nextSibling).toHaveTextContent(NA);
+    expect(screen.getByText('Last active:').nextSibling).toHaveTextContent('ago');
+  });
+
   it('returns null from getTime when ISO input is undefined', () => {
     expect(getTime(undefined)).toBeNull();
   });

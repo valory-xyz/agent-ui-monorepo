@@ -13,15 +13,18 @@ const { Title, Text } = Typography;
 const POSITIONS_TOOLTIP =
   'Estimated value of all open positions at current market prices. Final value may differ at withdrawal.';
 
-const getDescription = (marketName: string, metricsAvailable: boolean) =>
-  metricsAvailable
+/** `null` or `undefined` while the agent has no value for it. */
+type LockedAmount = number | null | undefined;
+
+const isKnown = (amount: LockedAmount): amount is number => typeof amount === 'number';
+
+const getDescription = (marketName: string, amount: LockedAmount) =>
+  isKnown(amount)
     ? `Closes all open positions on ${marketName} and returns the funds to your agent wallet. Required to fully withdraw your funds from the agent.`
     : `Sell all existing positions on ${marketName} and transfer back to your agent wallet. This action is recommended before initiating the withdrawal process on Pearl.`;
 
-// When position metrics are unavailable we cannot show or gate on the locked
-// amount, so the initiate button is always enabled.
-const isInitiateDisabled = (amount: number, metricsAvailable: boolean) =>
-  metricsAvailable && amount <= 0;
+// An unknown amount can't gate the initiate button, so it stays enabled.
+const isInitiateDisabled = (amount: LockedAmount) => isKnown(amount) && amount <= 0;
 
 const INITIATE_LABEL = 'Sell positions and withdraw';
 
@@ -87,19 +90,13 @@ const WarningAlert = styled(AntdAlert)`
   }
 `;
 
-const Header = ({
-  marketName,
-  metricsAvailable,
-}: {
-  marketName: string;
-  metricsAvailable: boolean;
-}) => (
+const Header = ({ marketName, amount }: { marketName: string; amount: LockedAmount }) => (
   <Flex vertical gap={6}>
     <DangerZonePill>Danger zone</DangerZonePill>
     <Title level={4} className="m-0 font-normal">
       Withdraw funds locked in markets
     </Title>
-    <Text type="secondary">{getDescription(marketName, metricsAvailable)}</Text>
+    <Text type="secondary">{getDescription(marketName, amount)}</Text>
   </Flex>
 );
 
@@ -118,20 +115,15 @@ const OpenPositionsValue = ({ amount }: { amount: number }) => (
 );
 
 type InitiateProps = {
-  amount: number;
+  amount: LockedAmount;
   isLoading: boolean;
-  metricsAvailable: boolean;
   onInitiate: () => void;
 };
 
-const InitiateBody = ({ amount, isLoading, metricsAvailable, onInitiate }: InitiateProps) => (
+const InitiateBody = ({ amount, isLoading, onInitiate }: InitiateProps) => (
   <>
-    {metricsAvailable && <OpenPositionsValue amount={amount} />}
-    <InitiateButton
-      onClick={onInitiate}
-      loading={isLoading}
-      disabled={isInitiateDisabled(amount, metricsAvailable)}
-    >
+    {isKnown(amount) && <OpenPositionsValue amount={amount} />}
+    <InitiateButton onClick={onInitiate} loading={isLoading} disabled={isInitiateDisabled(amount)}>
       {INITIATE_LABEL}
     </InitiateButton>
   </>
@@ -143,14 +135,13 @@ const SELLING_MESSAGE: Record<'armed' | 'selling', string> = {
 };
 
 type SellingProps = {
-  amount: number;
+  amount: LockedAmount;
   mode: 'armed' | 'selling';
-  metricsAvailable: boolean;
 };
 
-const SellingBody = ({ amount, mode, metricsAvailable }: SellingProps) => (
+const SellingBody = ({ amount, mode }: SellingProps) => (
   <>
-    {metricsAvailable && <OpenPositionsValue amount={amount} />}
+    {isKnown(amount) && <OpenPositionsValue amount={amount} />}
     <Flex gap={8} align="center">
       <Spin indicator={<LoadingOutlined spin style={{ color: COLOR.TEXT_PRIMARY }} />} />
       <Text type="secondary">{SELLING_MESSAGE[mode]}</Text>
@@ -158,38 +149,32 @@ const SellingBody = ({ amount, mode, metricsAvailable }: SellingProps) => (
   </>
 );
 
-const DoneBody = ({ marketName, onDismiss }: { marketName: string; onDismiss: () => void }) => (
+type DoneBodyProps = {
+  title: string;
+  description: string;
+  onDismiss: () => void;
+};
+
+const DoneBody = ({ title, description, onDismiss }: DoneBodyProps) => (
   <SuccessAlert
     icon={<Info size={16} color={COLOR.GREEN} />}
     showIcon
     closable
     closeIcon={<X size={16} color={COLOR.GREEN} />}
     onClose={onDismiss}
-    message={<span style={{ fontWeight: 500 }}>Withdrawal complete!</span>}
-    description={
-      <span style={{ display: 'inline-block', maxWidth: 470 }}>
-        {marketName} positions have been sold, and funds are now in your Agent Wallet in Pearl. The
-        agent has stopped trading and will continue when restarted.
-      </span>
-    }
+    message={<span style={{ fontWeight: 500 }}>{title}</span>}
+    description={<span style={{ display: 'inline-block', maxWidth: 470 }}>{description}</span>}
   />
 );
 
 type PartialBodyProps = {
-  amount: number;
+  amount: LockedAmount;
   isLoading: boolean;
-  metricsAvailable: boolean;
   onRetry: () => void;
   onDismiss: () => void;
 };
 
-const PartialBody = ({
-  amount,
-  isLoading,
-  metricsAvailable,
-  onRetry,
-  onDismiss,
-}: PartialBodyProps) => (
+const PartialBody = ({ amount, isLoading, onRetry, onDismiss }: PartialBodyProps) => (
   <>
     <WarningAlert
       icon={<TriangleAlert size={16} color={COLOR.YELLOW} />}
@@ -204,26 +189,21 @@ const PartialBody = ({
         </span>
       }
     />
-    {metricsAvailable && <OpenPositionsValue amount={amount} />}
-    <InitiateButton
-      onClick={onRetry}
-      loading={isLoading}
-      disabled={isInitiateDisabled(amount, metricsAvailable)}
-    >
+    {isKnown(amount) && <OpenPositionsValue amount={amount} />}
+    <InitiateButton onClick={onRetry} loading={isLoading} disabled={isInitiateDisabled(amount)}>
       {INITIATE_LABEL}
     </InitiateButton>
   </>
 );
 
 type ErrorBodyProps = {
-  amount: number;
+  amount: LockedAmount;
   isLoading: boolean;
-  metricsAvailable: boolean;
   onRetry: () => void;
   onDismiss: () => void;
 };
 
-const ErrorBody = ({ amount, isLoading, metricsAvailable, onRetry, onDismiss }: ErrorBodyProps) => (
+const ErrorBody = ({ amount, isLoading, onRetry, onDismiss }: ErrorBodyProps) => (
   <>
     <ErrorAlert
       icon={<TriangleAlert size={16} color={COLOR.RED} />}
@@ -233,40 +213,35 @@ const ErrorBody = ({ amount, isLoading, metricsAvailable, onRetry, onDismiss }: 
       onClose={onDismiss}
       message={<span style={{ fontWeight: 500 }}>Withdrawal failed</span>}
     />
-    {metricsAvailable && <OpenPositionsValue amount={amount} />}
-    <InitiateButton
-      onClick={onRetry}
-      loading={isLoading}
-      disabled={isInitiateDisabled(amount, metricsAvailable)}
-    >
+    {isKnown(amount) && <OpenPositionsValue amount={amount} />}
+    <InitiateButton onClick={onRetry} loading={isLoading} disabled={isInitiateDisabled(amount)}>
       {INITIATE_LABEL}
     </InitiateButton>
   </>
 );
 
 type WithdrawLockedFundsProps = {
-  /** Estimated USD value of currently locked positions. */
-  lockedAmount: number;
+  /**
+   * Estimated USD value of currently locked positions. While it is unknown, the
+   * open-positions value is hidden, the copy is adjusted, and the initiate
+   * button is not gated on it.
+   */
+  lockedAmount?: number | null;
   /** Display name of the prediction market the agent trades on (e.g. "Polymarket"). */
   marketName: string;
-  /**
-   * Whether position metrics are available. When false (e.g. Polystrat while the
-   * subgraph is not indexed), the open-positions value is hidden, the copy is
-   * adjusted, and the initiate button is not gated on the locked amount.
-   */
-  metricsAvailable?: boolean;
 };
 
-export const WithdrawLockedFunds = ({
-  lockedAmount,
-  marketName,
-  metricsAvailable = true,
-}: WithdrawLockedFundsProps) => {
+export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLockedFundsProps) => {
   const { isLoading, isError, data, initiateWithdraw } = useWithdrawLockedFunds();
-  const [isResultDismissed, setIsResultDismissed] = useState(false);
+  const [dismissedResult, setDismissedResult] = useState<string | null>(null);
+
+  const mode = data?.mode;
+  const hasSold = !!data?.fills.length;
+  // Errors are left out: a retry that ends the same way only renews their timestamps.
+  const result = `${mode}:${data?.fills.length}`;
 
   const handleInitiate = useCallback(async () => {
-    setIsResultDismissed(false);
+    setDismissedResult(null);
     try {
       await initiateWithdraw();
     } catch {
@@ -275,25 +250,35 @@ export const WithdrawLockedFunds = ({
   }, [initiateWithdraw]);
 
   const handleDismiss = useCallback(() => {
-    setIsResultDismissed(true);
-  }, []);
+    setDismissedResult(result);
+  }, [result]);
 
   const renderBody = () => {
-    const mode = data?.mode;
     // A partial sweep ends in mode=errored but with at least one filled position.
     // The UX is reframed as "completed with caveats" rather than a hard failure.
-    const isPartial = mode === 'errored' && (data?.fills.length ?? 0) > 0;
+    const isPartial = mode === 'errored' && hasSold;
 
-    if (!isResultDismissed) {
+    if (dismissedResult !== result) {
       if (mode === 'complete') {
-        return <DoneBody marketName={marketName} onDismiss={handleDismiss} />;
+        return hasSold ? (
+          <DoneBody
+            title="Withdrawal complete!"
+            description={`${marketName} positions have been sold, and funds are now in your Agent Wallet in Pearl. The agent has stopped trading and will continue when restarted.`}
+            onDismiss={handleDismiss}
+          />
+        ) : (
+          <DoneBody
+            title="No open positions found"
+            description="Nothing was sold. If your agent traded recently, restart it and try again later. The agent has stopped trading and will continue when restarted."
+            onDismiss={handleDismiss}
+          />
+        );
       }
       if (isPartial) {
         return (
           <PartialBody
             amount={lockedAmount}
             isLoading={isLoading}
-            metricsAvailable={metricsAvailable}
             onRetry={handleInitiate}
             onDismiss={handleDismiss}
           />
@@ -304,7 +289,6 @@ export const WithdrawLockedFunds = ({
           <ErrorBody
             amount={lockedAmount}
             isLoading={isLoading}
-            metricsAvailable={metricsAvailable}
             onRetry={handleInitiate}
             onDismiss={handleDismiss}
           />
@@ -312,21 +296,14 @@ export const WithdrawLockedFunds = ({
       }
     }
     if (mode === 'armed' || mode === 'selling') {
-      return <SellingBody amount={lockedAmount} mode={mode} metricsAvailable={metricsAvailable} />;
+      return <SellingBody amount={lockedAmount} mode={mode} />;
     }
-    return (
-      <InitiateBody
-        amount={lockedAmount}
-        isLoading={isLoading}
-        metricsAvailable={metricsAvailable}
-        onInitiate={handleInitiate}
-      />
-    );
+    return <InitiateBody amount={lockedAmount} isLoading={isLoading} onInitiate={handleInitiate} />;
   };
 
   return (
     <Card $gap="24px">
-      <Header marketName={marketName} metricsAvailable={metricsAvailable} />
+      <Header marketName={marketName} amount={lockedAmount} />
       {renderBody()}
     </Card>
   );

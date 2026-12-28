@@ -234,7 +234,7 @@ describe('WithdrawLockedFunds', () => {
       mockedHook.mockReturnValue({
         isLoading: false,
         isError: false,
-        data: buildStatus({ mode: 'complete' }),
+        data: buildStatus({ mode: 'complete', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
       });
       renderCard();
@@ -247,7 +247,7 @@ describe('WithdrawLockedFunds', () => {
       mockedHook.mockReturnValue({
         isLoading: false,
         isError: false,
-        data: buildStatus({ mode: 'complete' }),
+        data: buildStatus({ mode: 'complete', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
       });
       const { container } = renderCard();
@@ -258,6 +258,73 @@ describe('WithdrawLockedFunds', () => {
       expect(
         screen.getByRole('button', { name: /sell positions and withdraw/i }),
       ).toBeInTheDocument();
+    });
+  });
+
+  describe('result changes', () => {
+    const showResult = (status: Partial<WithdrawalStatus>) =>
+      mockedHook.mockReturnValue({
+        isLoading: false,
+        isError: false,
+        data: buildStatus(status),
+        initiateWithdraw: jest.fn().mockResolvedValue(undefined),
+      });
+    // A new element each time: React skips a re-render with the same one.
+    const card = () => <WithdrawLockedFunds lockedAmount={120.32} marketName="Polymarket" />;
+    const dismiss = () => {
+      const closeButton = document.querySelector('.ant-alert-close-icon');
+      if (!closeButton) throw new Error('Expected alert close button to be present');
+      fireEvent.click(closeButton);
+    };
+    const stuck = (ts: number) => ({ token_id: '0xdef', shares_remaining: 1, reason: 'x', ts });
+
+    it('says nothing was sold, then shows a later sale', () => {
+      showResult({ mode: 'complete' });
+      const { rerender } = render(card());
+      expect(screen.getByText('No open positions found')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Nothing was sold. If your agent traded recently, restart it and try again later. The agent has stopped trading and will continue when restarted.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Withdrawal complete!')).toBeNull();
+
+      showResult({ mode: 'complete', fills: [fakeFill] });
+      rerender(card());
+      expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
+      expect(screen.queryByText('No open positions found')).toBeNull();
+    });
+
+    it('keeps a closed result closed when a retry ends the same way', () => {
+      showResult({ mode: 'errored', errors: [stuck(1)] });
+      const { rerender } = render(card());
+      dismiss();
+      showResult({ mode: 'selling' });
+      rerender(card());
+      showResult({ mode: 'errored', errors: [stuck(2)] });
+      rerender(card());
+      expect(screen.queryByText('Withdrawal failed')).toBeNull();
+    });
+
+    it.each<[string, Partial<WithdrawalStatus>, string]>([
+      ['mode', { mode: 'complete', fills: [fakeFill] }, 'Withdrawal complete!'],
+      ['fills', { mode: 'errored', fills: [fakeFill, fakeFill] }, 'Partial withdrawal completed'],
+    ])('shows a new result after a closed one when the %s changes', (_, status, title) => {
+      showResult({ mode: 'errored', fills: [fakeFill] });
+      const { rerender } = render(card());
+      dismiss();
+      expect(screen.queryByText('Partial withdrawal completed')).toBeNull();
+      showResult(status);
+      rerender(card());
+      expect(screen.getByText(title)).toBeInTheDocument();
+    });
+
+    it('shows the result of a new withdrawal even when it equals the closed one', () => {
+      showResult({ mode: 'errored' });
+      render(card());
+      dismiss();
+      fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
     });
   });
 
@@ -410,7 +477,7 @@ describe('WithdrawLockedFunds', () => {
     });
   });
 
-  describe('metrics unavailable (Polystrat no-metrics state)', () => {
+  describe('unknown locked amount', () => {
     it('uses the alternate description and hides the open-positions value', () => {
       mockedHook.mockReturnValue({
         isLoading: false,
@@ -418,20 +485,20 @@ describe('WithdrawLockedFunds', () => {
         data: buildStatus({ mode: 'idle' }),
         initiateWithdraw: jest.fn(),
       });
-      renderCard({ metricsAvailable: false });
+      renderCard({ lockedAmount: undefined });
       expect(screen.getByText(/Sell all existing positions on Polymarket/)).toBeInTheDocument();
       expect(screen.queryByText(/Closes all open positions/)).toBeNull();
       expect(screen.queryByText('Open positions value')).toBeNull();
     });
 
-    it('keeps the initiate button enabled even when the locked amount is zero', () => {
+    it.each([null, undefined])('keeps the initiate button enabled for %s', (lockedAmount) => {
       mockedHook.mockReturnValue({
         isLoading: false,
         isError: false,
         data: buildStatus({ mode: 'idle' }),
         initiateWithdraw: jest.fn(),
       });
-      renderCard({ metricsAvailable: false, lockedAmount: 0 });
+      renderCard({ lockedAmount });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeEnabled();
     });
 
@@ -442,7 +509,7 @@ describe('WithdrawLockedFunds', () => {
         data: buildStatus({ mode: 'selling' }),
         initiateWithdraw: jest.fn(),
       });
-      renderCard({ metricsAvailable: false });
+      renderCard({ lockedAmount: undefined });
       expect(
         screen.getByText('Withdrawal initiated. Selling open positions...'),
       ).toBeInTheDocument();
@@ -456,7 +523,7 @@ describe('WithdrawLockedFunds', () => {
         data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
         initiateWithdraw: jest.fn(),
       });
-      renderCard({ metricsAvailable: false });
+      renderCard({ lockedAmount: undefined });
       expect(screen.getByText('Partial withdrawal completed')).toBeInTheDocument();
       expect(screen.queryByText('Open positions value')).toBeNull();
     });
@@ -468,7 +535,7 @@ describe('WithdrawLockedFunds', () => {
         data: buildStatus({ mode: 'errored', fills: [] }),
         initiateWithdraw: jest.fn(),
       });
-      renderCard({ metricsAvailable: false });
+      renderCard({ lockedAmount: undefined });
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
       expect(screen.queryByText('Open positions value')).toBeNull();
     });

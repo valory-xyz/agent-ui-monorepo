@@ -3,9 +3,9 @@ import { CurrencyCode } from './constants/currency';
 export type TradingType = 'risky' | 'balanced';
 
 export type AgentDetailsResponse = {
-  id: string;
-  created_at: string;
-  last_active_at: string;
+  id: string | null;
+  created_at: string | null;
+  last_active_at: string | null;
 };
 
 export type TradingDetailsResponse = {
@@ -16,26 +16,27 @@ export type TradingDetailsResponse = {
 
 export type AgentWindow = '7d' | '30d' | '90d' | 'lifetime';
 
+/** A missing field and `null` both mean the agent has no data for it yet. */
 export type AgentMetricsResponse = {
   agent_id: string;
   window: AgentWindow;
   currency: 'USD'; // other currencies may be added in the future
   metrics: {
-    all_time_funds_used: number;
-    all_time_profit: number;
-    funds_locked_in_markets: number;
-    available_funds: number;
-    roi: number;
+    all_time_funds_used?: number | null;
+    all_time_profit?: number | null;
+    funds_locked_in_markets?: number | null;
+    available_funds?: number | null;
+    roi?: number | null;
   };
   stats: {
-    predictions_made: number;
-    /**
-     * 0-1 (e.g. 0.53 = 53%).
-     * `null` indicates no data available
-     */
-    prediction_accuracy: number | null;
+    predictions_made?: number | null;
+    /** 0-1 (e.g. 0.53 = 53%). */
+    prediction_accuracy?: number | null;
   };
 };
+
+/** What the Profile tab shows, worked out from the details and performance requests. */
+export type ProfileState = 'loading' | 'error' | 'waiting' | 'full';
 
 export type PredictionStatus = 'pending' | 'won' | 'lost' | 'invalid';
 

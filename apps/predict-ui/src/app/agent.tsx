@@ -7,6 +7,7 @@ import { AgentDetails } from '../components/AgentDetails';
 import { ErrorState } from '../components/ErrorState';
 import { Leaderboard } from '../components/Leaderboard';
 import { MetricsUnavailable } from '../components/MetricsUnavailable';
+import { MetricsWaiting } from '../components/MetricsWaiting';
 import { AgentPerformance } from '../components/Performance';
 import { ProfitOverTime } from '../components/ProfitOverTime/ProfitOverTime';
 import { Strategy } from '../components/Strategy';
@@ -55,14 +56,18 @@ const AgentLoader = () => (
   </Flex>
 );
 
+const LoadingFailed = () => (
+  <ErrorState
+    title="Error loading data"
+    description="Something went wrong while loading data."
+    icon={Unplug}
+  />
+);
+
 const AgentError = () => (
   <Flex vertical gap={24}>
     <AgentContent>
-      <ErrorState
-        title="Error loading data"
-        description="Something went wrong while loading data."
-        icon={Unplug}
-      />
+      <LoadingFailed />
     </AgentContent>
   </Flex>
 );
@@ -80,41 +85,44 @@ const AgentNotFound = () => (
 );
 
 type AgentLayoutProps = {
-  agentDetails: AgentDetailsResponse;
+  agentDetails?: AgentDetailsResponse;
   /** Section rendered between the agent details and the strategy card. */
   children: ReactNode;
-  lockedAmount: number;
-  metricsAvailable: boolean;
+  /** Hides the dates row while neither date is known. */
+  hideMissingDates?: boolean;
+  lockedAmount?: number | null;
 };
 
 const AgentLayout = ({
   agentDetails,
   children,
+  hideMissingDates = false,
   lockedAmount,
-  metricsAvailable,
-}: AgentLayoutProps) => (
-  <Flex vertical gap={24}>
-    <AgentContent>
-      <AgentDetails
-        createdAt={agentDetails.created_at}
-        lastActiveAt={agentDetails.last_active_at}
-      />
-      {children}
-      <Strategy />
-      <WithdrawLockedFunds
-        lockedAmount={lockedAmount}
-        marketName={isPolystratAgent ? 'Polymarket' : 'Omen'}
-        metricsAvailable={metricsAvailable}
-      />
-    </AgentContent>
-  </Flex>
-);
+}: AgentLayoutProps) => {
+  const createdAt = agentDetails?.created_at;
+  const lastActiveAt = agentDetails?.last_active_at;
+  const showDates = !hideMissingDates || !!createdAt || !!lastActiveAt;
+
+  return (
+    <Flex vertical gap={24}>
+      <AgentContent>
+        {showDates && <AgentDetails createdAt={createdAt} lastActiveAt={lastActiveAt} />}
+        {children}
+        <Strategy />
+        <WithdrawLockedFunds
+          lockedAmount={lockedAmount}
+          marketName={isPolystratAgent ? 'Polymarket' : 'Omen'}
+        />
+      </AgentContent>
+    </Flex>
+  );
+};
 
 const isPolystratMetricsUnavailable = isPolystratAgent && !ARE_POLYSTRAT_METRICS_AVAILABLE;
 
 export const Agent = () => {
-  const { data, isLoading, isError, isAgentDetailsLoading, isAgentDetailsError } =
-    useAgentDetails();
+  const { data, state, isAgentDetailsLoading, isAgentDetailsError } = useAgentDetails();
+  const { agentDetails, performance } = data;
 
   // In the metrics-unavailable state the page must not depend on
   // /agent/performance (its subgraph isn't indexed yet and may error), so gate
@@ -122,35 +130,36 @@ export const Agent = () => {
   if (isPolystratMetricsUnavailable) {
     if (isAgentDetailsLoading) return <AgentLoader />;
     if (isAgentDetailsError) return <AgentError />;
-    if (!data.agentDetails) return <AgentNotFound />;
+    if (!agentDetails) return <AgentNotFound />;
 
     return (
-      <AgentLayout
-        agentDetails={data.agentDetails}
-        lockedAmount={data.performance?.metrics.funds_locked_in_markets ?? 0}
-        metricsAvailable={false}
-      >
-        <MetricsUnavailable agentSafeAddress={data.agentDetails.id} />
+      <AgentLayout agentDetails={agentDetails}>
+        <MetricsUnavailable agentSafeAddress={agentDetails.id} />
       </AgentLayout>
     );
   }
 
-  if (isLoading) return <AgentLoader />;
-  if (isError) return <AgentError />;
-  if (!data.agentDetails || !data.performance) return <AgentNotFound />;
+  if (state === 'loading') return <AgentLoader />;
 
-  const { agentDetails, performance } = data;
-
+  // One layout for the other states keeps the withdraw card mounted, and with it
+  // a withdrawal in progress, when the state changes.
+  const isFull = state === 'full';
   return (
     <AgentLayout
       agentDetails={agentDetails}
-      lockedAmount={performance.metrics.funds_locked_in_markets}
-      metricsAvailable
+      hideMissingDates={!isFull}
+      lockedAmount={isFull ? performance?.metrics.funds_locked_in_markets : undefined}
     >
-      <AgentPerformance performance={performance} />
-      <Leaderboard />
-      <ProfitOverTime />
-      <TradeHistory />
+      {state === 'error' && <LoadingFailed />}
+      {state === 'waiting' && <MetricsWaiting />}
+      {isFull && performance && (
+        <>
+          <AgentPerformance performance={performance} />
+          <Leaderboard />
+          <ProfitOverTime />
+          <TradeHistory />
+        </>
+      )}
     </AgentLayout>
   );
 };

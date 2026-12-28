@@ -51,8 +51,7 @@ describe('Agent – polystrat agent, metrics available', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (useAgentDetails as jest.Mock).mockReturnValue({
-      isLoading: false,
-      isError: false,
+      state: 'full',
       data: { agentDetails: mockAgentDetails, performance: mockPerformance },
     });
   });
