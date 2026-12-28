@@ -85,7 +85,7 @@ const AgentNotFound = () => (
 );
 
 type AgentLayoutProps = {
-  agentDetails?: AgentDetailsResponse | null;
+  agentDetails: AgentDetailsResponse | null | undefined;
   /** Section rendered between the agent details and the strategy card. */
   children: ReactNode;
   hideMissingDates?: boolean;

@@ -14,7 +14,7 @@ const fakeFill: WithdrawalFill = {
 
 jest.mock('../../../src/hooks/useWithdrawLockedFunds');
 
-const mockedHook = useWithdrawLockedFunds as jest.Mock;
+const mockedHook = jest.mocked(useWithdrawLockedFunds);
 
 const buildStatus = (overrides: Partial<WithdrawalStatus> = {}): WithdrawalStatus => ({
   mode: 'idle',
@@ -26,6 +26,16 @@ const buildStatus = (overrides: Partial<WithdrawalStatus> = {}): WithdrawalStatu
   errors: [],
   ...overrides,
 });
+
+const mockHook = (overrides: Partial<ReturnType<typeof useWithdrawLockedFunds>> = {}) =>
+  mockedHook.mockReturnValue({
+    isLoading: false,
+    isError: false,
+    data: buildStatus(),
+    initiateWithdraw: jest.fn(),
+    clearError: jest.fn(),
+    ...overrides,
+  });
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -52,13 +62,7 @@ describe('WithdrawLockedFunds', () => {
 
   describe('header', () => {
     it('renders the title and the market-specific description', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus(),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook();
       renderCard();
       expect(screen.getByText('Withdraw funds locked in markets')).toBeInTheDocument();
       expect(screen.getByText(/Closes all open positions on Polymarket/)).toBeInTheDocument();
@@ -72,25 +76,13 @@ describe('WithdrawLockedFunds', () => {
       ['partial', { mode: 'errored', fills: [fakeFill] }],
       ['errored', { mode: 'errored', fills: [] }],
     ])('shows the Danger zone pill in the %s state', (_, status) => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus(status),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus(status) });
       renderCard();
       expect(screen.getByText('Danger zone')).toBeInTheDocument();
     });
 
     it('styles the pill and the withdraw button in the agent danger colours', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus(),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook();
       renderCard();
       const pillRules = styledRulesFor(screen.getByText('Danger zone'));
       expect(pillRules).toContain('color:#FF4D91;');
@@ -102,13 +94,7 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('applies the withdraw button hover and focus styles only while it is enabled', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus(),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook();
       renderCard();
       const button = screen.getByRole('button', { name: /sell positions and withdraw/i });
       const hoverRules = styledRulesFor(button, ':not(:disabled):hover');
@@ -122,13 +108,7 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('uses the custom market name for cross-agent reuse', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus(),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook();
       renderCard({ marketName: 'Omen' });
       expect(screen.getByText(/Closes all open positions on Omen/)).toBeInTheDocument();
     });
@@ -136,13 +116,7 @@ describe('WithdrawLockedFunds', () => {
 
   describe('idle / initial state', () => {
     it('shows the locked amount and the initiate button when mode is idle', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'idle' }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook();
       renderCard();
       expect(screen.getByText('Open positions value')).toBeInTheDocument();
       expect(screen.getByText('~$120.32')).toBeInTheDocument();
@@ -150,25 +124,13 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('disables the initiate button when there are no locked funds', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'idle' }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook();
       renderCard({ lockedAmount: 0 });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeDisabled();
     });
 
     it('falls through to the initiate body when no status data has loaded yet', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: undefined,
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: undefined });
       renderCard();
       expect(
         screen.getByRole('button', { name: /sell positions and withdraw/i }),
@@ -177,13 +139,7 @@ describe('WithdrawLockedFunds', () => {
 
     it('calls initiateWithdraw when the button is clicked', () => {
       const initiateWithdraw = jest.fn().mockResolvedValue(undefined);
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus(),
-        initiateWithdraw,
-        clearError: jest.fn(),
-      });
+      mockHook({ initiateWithdraw });
       renderCard();
       fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
       expect(initiateWithdraw).toHaveBeenCalledTimes(1);
@@ -191,13 +147,7 @@ describe('WithdrawLockedFunds', () => {
 
     it('swallows initiateWithdraw rejections so isError can drive the UI', async () => {
       const initiateWithdraw = jest.fn().mockRejectedValue(new Error('boom'));
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus(),
-        initiateWithdraw,
-        clearError: jest.fn(),
-      });
+      mockHook({ initiateWithdraw });
       renderCard();
       fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
       await waitFor(() => expect(initiateWithdraw).toHaveBeenCalled());
@@ -206,13 +156,7 @@ describe('WithdrawLockedFunds', () => {
 
   describe('in-progress state', () => {
     it('shows the armed-state message when the agent has been armed but not started', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'armed' }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'armed' }) });
       const { container } = renderCard();
       expect(
         screen.getByText(
@@ -224,9 +168,7 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('shows the selling-state message when the sweep is in progress', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
+      mockHook({
         data: buildStatus({
           mode: 'selling',
           positions_sold: 4,
@@ -244,13 +186,7 @@ describe('WithdrawLockedFunds', () => {
 
   describe('complete state', () => {
     it('shows the success alert with the marketName-specific copy', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'complete', fills: [fakeFill] }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'complete', fills: [fakeFill] }) });
       renderCard();
       expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
       expect(screen.getByText(/Polymarket positions have been sold/)).toBeInTheDocument();
@@ -258,13 +194,7 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('returns to the initiate body when the success alert is dismissed', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'complete', fills: [fakeFill] }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'complete', fills: [fakeFill] }) });
       renderCard();
       closeAlert();
       expect(screen.queryByText('Withdrawal complete!')).toBeNull();
@@ -276,12 +206,9 @@ describe('WithdrawLockedFunds', () => {
 
   describe('result changes', () => {
     const showResult = (status: Partial<WithdrawalStatus>) =>
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
+      mockHook({
         data: buildStatus(status),
         initiateWithdraw: jest.fn().mockResolvedValue(undefined),
-        clearError: jest.fn(),
       });
     // A new element each time: React skips a re-render with the same one.
     const card = () => <WithdrawLockedFunds lockedAmount={120.32} marketName="Polymarket" />;
@@ -335,12 +262,9 @@ describe('WithdrawLockedFunds', () => {
         const request = new Promise<void>((resolve, reject) => {
           settle = () => (outcome === 'resolve' ? resolve() : reject(new Error('boom')));
         });
-        mockedHook.mockReturnValue({
-          isLoading: false,
-          isError: false,
+        mockHook({
           data: buildStatus({ mode: 'complete' }),
           initiateWithdraw: () => request,
-          clearError: jest.fn(),
         });
         render(card());
         closeAlert();
@@ -356,13 +280,7 @@ describe('WithdrawLockedFunds', () => {
 
   describe('errored state', () => {
     it('shows the failure alert above the initiate body when mode is errored with no fills', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'errored', positions_stuck: 2, fills: [] }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'errored', positions_stuck: 2, fills: [] }) });
       renderCard();
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
       expect(
@@ -371,12 +289,9 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('shows the failure alert when isError is true even without status data', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
+      mockHook({
         isError: true,
         data: undefined,
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
@@ -384,12 +299,10 @@ describe('WithdrawLockedFunds', () => {
 
     it('retries via the initiate button after a failure', () => {
       const initiateWithdraw = jest.fn().mockResolvedValue(undefined);
-      mockedHook.mockReturnValue({
-        isLoading: false,
+      mockHook({
         isError: true,
         data: undefined,
         initiateWithdraw,
-        clearError: jest.fn(),
       });
       renderCard();
       fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
@@ -397,13 +310,7 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('falls back to the initiate body (not the spinner) after dismissing a failure', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'errored' }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'errored' }) });
       const { container } = renderCard();
       closeAlert();
 
@@ -415,13 +322,7 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('disables the retry button when there are no locked funds', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'errored' }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'errored' }) });
       renderCard({ lockedAmount: 0 });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeDisabled();
     });
@@ -429,9 +330,7 @@ describe('WithdrawLockedFunds', () => {
 
   describe('partial withdrawal state', () => {
     it('shows the partial-withdrawal alert when mode=errored and at least one fill landed', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
+      mockHook({
         data: buildStatus({
           mode: 'errored',
           positions_total: 3,
@@ -456,26 +355,14 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('keeps showing the full-failure alert when mode=errored has no fills', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'errored', positions_stuck: 3, fills: [] }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'errored', positions_stuck: 3, fills: [] }) });
       renderCard();
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
       expect(screen.queryByText('Partial withdrawal completed')).toBeNull();
     });
 
     it('falls back to the initiate body after dismissing the partial alert', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'errored', fills: [fakeFill] }) });
       renderCard();
       closeAlert();
       expect(screen.queryByText('Partial withdrawal completed')).toBeNull();
@@ -484,12 +371,9 @@ describe('WithdrawLockedFunds', () => {
 
     it('retries via the initiate button from the partial state', () => {
       const initiateWithdraw = jest.fn().mockResolvedValue(undefined);
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
+      mockHook({
         data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
         initiateWithdraw,
-        clearError: jest.fn(),
       });
       renderCard();
       fireEvent.click(screen.getByRole('button', { name: /sell positions and withdraw/i }));
@@ -497,13 +381,7 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('disables the retry button on the partial state when there are no locked funds', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'errored', fills: [fakeFill] }) });
       renderCard({ lockedAmount: 0 });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeDisabled();
     });
@@ -511,13 +389,7 @@ describe('WithdrawLockedFunds', () => {
 
   describe('unknown locked amount', () => {
     it('uses the alternate description and hides the open-positions value', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'idle' }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook();
       renderCard({ lockedAmount: undefined });
       expect(screen.getByText(/Sell all existing positions on Polymarket/)).toBeInTheDocument();
       expect(screen.queryByText(/Closes all open positions/)).toBeNull();
@@ -525,25 +397,13 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it.each([null, undefined])('keeps the initiate button enabled for %s', (lockedAmount) => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'idle' }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook();
       renderCard({ lockedAmount });
       expect(screen.getByRole('button', { name: /sell positions and withdraw/i })).toBeEnabled();
     });
 
     it('hides the open-positions value while selling', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'selling' }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'selling' }) });
       renderCard({ lockedAmount: undefined });
       expect(
         screen.getByText('Withdrawal initiated. Selling open positions...'),
@@ -552,26 +412,14 @@ describe('WithdrawLockedFunds', () => {
     });
 
     it('hides the open-positions value in the partial-withdrawal state', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'errored', fills: [fakeFill] }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'errored', fills: [fakeFill] }) });
       renderCard({ lockedAmount: undefined });
       expect(screen.getByText('Partial withdrawal completed')).toBeInTheDocument();
       expect(screen.queryByText('Open positions value')).toBeNull();
     });
 
     it('hides the open-positions value in the errored state', () => {
-      mockedHook.mockReturnValue({
-        isLoading: false,
-        isError: false,
-        data: buildStatus({ mode: 'errored', fills: [] }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
-      });
+      mockHook({ data: buildStatus({ mode: 'errored', fills: [] }) });
       renderCard({ lockedAmount: undefined });
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
       expect(screen.queryByText('Open positions value')).toBeNull();
@@ -584,12 +432,9 @@ describe('WithdrawLockedFunds', () => {
       ['partial', { mode: 'errored', fills: [fakeFill] }],
       ['errored', { mode: 'errored' }],
     ])('shows the button loading in the %s state while a request is pending', (_, status) => {
-      mockedHook.mockReturnValue({
+      mockHook({
         isLoading: true,
-        isError: false,
         data: buildStatus(status),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
       });
       renderCard();
       const button = screen.getByRole('button', {

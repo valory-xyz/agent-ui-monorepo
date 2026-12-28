@@ -38,14 +38,14 @@ const armWithdrawal = async (): Promise<WithdrawalStatus> => {
 
 export const useWithdrawLockedFunds = () => {
   const queryClient = useQueryClient();
-  // Status polling is opt-in — only enabled once the user starts a withdrawal.
+  // Status requests are opt-in — only enabled once the user's first request settles.
   // Until then, the page does not hit the withdrawal API.
-  const [hasArmed, setHasArmed] = useState(false);
+  const [isStatusEnabled, setIsStatusEnabled] = useState(false);
 
   const { data, failureCount, failureReason } = useQuery<WithdrawalStatus>({
     queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS],
     queryFn: fetchWithdrawalStatus,
-    enabled: hasArmed,
+    enabled: isStatusEnabled,
     refetchInterval: ({ state }) => getPollInterval(state.data?.mode),
     // Infinite retries keep transient network failures from surfacing as a hard error
     // — the status query has no terminal "errored" state from the UI's perspective.
@@ -72,19 +72,27 @@ export const useWithdrawLockedFunds = () => {
       // POST returns the full status — push it into the query cache so the UI
       // reflects the new mode immediately without waiting for the next poll tick.
       queryClient.setQueryData<WithdrawalStatus>([REACT_QUERY_KEYS.WITHDRAW_STATUS], response);
-      setHasArmed(true);
     },
     onError: (error) => {
       console.error('Error arming withdrawal:', error);
       // The agent may have started the withdrawal even if its reply was lost.
-      setHasArmed(true);
+      queryClient.invalidateQueries({ queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS] });
     },
+    onSettled: () => setIsStatusEnabled(true),
   });
 
   const initiateWithdraw = useCallback(async () => {
     resetMutation();
     await mutateAsync();
   }, [mutateAsync, resetMutation]);
+
+  // Resetting a pending request would drop its answer.
+  const clearError = useCallback(() => {
+    const isRequestPending = queryClient.isMutating({
+      mutationKey: [REACT_QUERY_KEYS.WITHDRAW_INITIATE],
+    });
+    if (!isRequestPending) resetMutation();
+  }, [queryClient, resetMutation]);
 
   // A finished sweep, or a later sale, changes funds_locked_in_markets.
   const mode = data?.mode;
@@ -93,23 +101,18 @@ export const useWithdrawLockedFunds = () => {
   useEffect(() => {
     const isFirstStatus = previousMode.current === undefined;
     previousMode.current = mode;
-    const isRequestPending = queryClient.isMutating({
-      mutationKey: [REACT_QUERY_KEYS.WITHDRAW_INITIATE],
-    });
-    // Only a change of status outdates the error of a settled request.
-    if (!isFirstStatus && !isRequestPending) {
-      resetMutation();
-    }
+    // Only a change of status outdates the error of a request.
+    if (!isFirstStatus) clearError();
     if (isFinishedMode(mode)) {
       queryClient.refetchQueries({ queryKey: [REACT_QUERY_KEYS.PERFORMANCE] });
     }
-  }, [mode, fillsCount, queryClient, resetMutation]);
+  }, [mode, fillsCount, queryClient, clearError]);
 
   return {
     isLoading: isArming,
     isError: isArmError,
     data,
     initiateWithdraw,
-    clearError: resetMutation,
+    clearError,
   };
 };

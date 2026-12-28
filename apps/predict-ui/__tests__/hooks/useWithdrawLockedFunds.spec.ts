@@ -92,7 +92,7 @@ describe('useWithdrawLockedFunds', () => {
   });
 
   it('returns isError=true when the POST fails', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({ ok: false, json: () => Promise.resolve({}) });
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: false, status: 503 });
     const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(jest.fn());
 
     const { result } = renderHook(() => useWithdrawLockedFunds(), { wrapper: createWrapper() });
@@ -105,6 +105,9 @@ describe('useWithdrawLockedFunds', () => {
     });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
-    consoleErrorSpy.mockRestore();
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      'Error arming withdrawal:',
+      new Error('Failed to arm withdrawal: 503'),
+    );
   });
 });

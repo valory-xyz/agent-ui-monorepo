@@ -111,6 +111,7 @@ describe('Agent profile state', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+    jest.restoreAllMocks();
     global.fetch = originalFetch;
   });
 
@@ -340,6 +341,13 @@ describe('Agent profile state', () => {
       fireEvent.click(withdrawButton());
       await advance(100);
     };
+    const holdNextRequest = () => {
+      let failRequest: () => void = jest.fn();
+      responses['POST'] = new Promise((_, reject) => {
+        failRequest = () => reject(new Error('timeout'));
+      });
+      return () => failRequest();
+    };
 
     it('stays while status requests fail, then shows a later sale', async () => {
       responses['/withdrawal'] = status('complete');
@@ -373,10 +381,7 @@ describe('Agent profile state', () => {
       responses['/withdrawal'] = status('errored', [fill]);
       await renderPage();
       await requestWithdrawal();
-      let failRequest: () => void = jest.fn();
-      responses['POST'] = new Promise((_, reject) => {
-        failRequest = () => reject(new Error('timeout'));
-      });
+      const failRequest = holdNextRequest();
       await requestWithdrawal();
       responses['/withdrawal'] = status('errored', [fill, fill]);
       const performanceRequests = countRequests('/agent/performance');
@@ -389,22 +394,37 @@ describe('Agent profile state', () => {
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
     });
 
-    it('shows a running withdrawal even if the reply to its request was lost', async () => {
+    it('keeps a pending request when the earlier result is closed', async () => {
       responses['/withdrawal'] = status('errored', [fill]);
       await renderPage();
       await requestWithdrawal();
-      let failRequest: () => void = jest.fn();
-      responses['POST'] = new Promise((_, reject) => {
-        failRequest = () => reject(new Error('timeout'));
-      });
+      const failRequest = holdNextRequest();
       await requestWithdrawal();
-      responses['/withdrawal'] = status('armed');
+      closeAlert();
+      await advance(100);
+      expect(withdrawButton()).toHaveClass('ant-btn-loading');
+      failRequest();
+      await advance(100);
+
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['armed', /Withdrawal requested/],
+      ['selling', /Selling open positions/],
+    ])('shows it as %s even if the reply to its request was lost', async (mode, text) => {
+      responses['/withdrawal'] = status('errored', [fill]);
+      await renderPage();
+      await requestWithdrawal();
+      const failRequest = holdNextRequest();
+      await requestWithdrawal();
+      responses['/withdrawal'] = status(mode);
       await advance(THIRTY_SECONDS);
       failRequest();
       await advance(100);
 
       expect(screen.queryByText('Withdrawal failed')).toBeNull();
-      expect(screen.getByText(/Withdrawal requested/)).toBeInTheDocument();
+      expect(screen.getByText(text)).toBeInTheDocument();
     });
 
     it('ignores a status reply that is older than the answer to the request', async () => {
@@ -439,7 +459,6 @@ describe('Agent profile state', () => {
         ['Error fetching withdrawal status:', new Error('Failed to fetch withdrawal status: 503')],
       ]);
       expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
-      consoleError.mockRestore();
     });
 
     it.each([
@@ -495,6 +514,20 @@ describe('Agent profile state', () => {
 
         expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
       });
+
+      it.each(['idle', 'complete'])(
+        'shows at once that a second request started the withdrawal after %s',
+        async (mode) => {
+          responses['/withdrawal'] = status(mode);
+          await renderPage();
+          await requestWithdrawal();
+          responses['/withdrawal'] = status('selling');
+          await requestWithdrawal();
+
+          expect(screen.queryByText('Withdrawal failed')).toBeNull();
+          expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+        },
+      );
 
       it('stays closed when the status arrives after it was closed', async () => {
         responses['/withdrawal'] = FAILS;

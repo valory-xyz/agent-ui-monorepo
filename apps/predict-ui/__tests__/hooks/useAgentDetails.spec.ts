@@ -43,6 +43,8 @@ describe('useAgentDetails', () => {
   afterEach(() => {
     const g = global as unknown as Record<string, unknown>;
     delete g['fetch'];
+    jest.restoreAllMocks();
+    jest.useRealTimers();
   });
 
   it('calls /agent/details and /agent/performance endpoints', async () => {
@@ -112,15 +114,12 @@ describe('useAgentDetails', () => {
       'Failed to fetch agent details: 503',
       'Failed to fetch agent performance: 503',
     ]);
-    consoleError.mockRestore();
-    jest.useRealTimers();
   });
 
   describe('agentDetailsState', () => {
     const PENDING = new Promise(jest.fn());
 
     beforeEach(() => jest.useFakeTimers());
-    afterEach(() => jest.useRealTimers());
 
     const settle = async (details: unknown, performance: unknown) => {
       (global.fetch as jest.Mock).mockImplementation((url: string) =>

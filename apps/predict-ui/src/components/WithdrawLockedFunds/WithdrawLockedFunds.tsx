@@ -246,13 +246,13 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
     // The UX is reframed as "completed with caveats" rather than a hard failure.
     const isPartial = mode === 'errored' && hasSold;
 
-    // First, as a running withdrawal means a request arrived even if its reply was lost.
+    // A running withdrawal outranks a request error: its reply may have been lost.
     if (mode === 'armed' || mode === 'selling') {
       return <SellingBody amount={lockedAmount} mode={mode} />;
     }
 
     if (dismissedResultKey !== resultKey) {
-      // A failed request comes first: an earlier result must not look like its answer.
+      // A failed request outranks an earlier result, which must not look like its answer.
       if (isError || (mode === 'errored' && !hasSold)) {
         return (
           <ErrorBody
