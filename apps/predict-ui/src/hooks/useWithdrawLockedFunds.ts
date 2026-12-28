@@ -8,12 +8,15 @@ import { mockWithdrawalStatus } from '../mocks/mockWithdrawal';
 import { WithdrawalMode, WithdrawalStatus } from '../types';
 
 const POLL_INTERVAL_MS = 2000;
+const WITHDRAW_STATUS_KEY = [REACT_QUERY_KEYS.WITHDRAW_STATUS];
+
+const isRunningMode = (mode: WithdrawalMode | undefined) => mode === 'armed' || mode === 'selling';
 
 const isFinishedMode = (mode: WithdrawalMode | undefined) =>
   mode === 'complete' || mode === 'errored';
 
 const getPollInterval = (mode: WithdrawalMode | undefined) => {
-  if (mode === 'armed' || mode === 'selling') return POLL_INTERVAL_MS;
+  if (isRunningMode(mode)) return POLL_INTERVAL_MS;
   // The agent keeps checking after a withdrawal, and a later check can change its result.
   return isFinishedMode(mode) ? THIRTY_SECONDS : false;
 };
@@ -41,8 +44,11 @@ export const useWithdrawLockedFunds = () => {
   // The status is only needed after a withdrawal request, so opening the page does not fetch it.
   const [isStatusEnabled, setIsStatusEnabled] = useState(false);
 
-  const { data, failureCount, failureReason } = useQuery<WithdrawalStatus>({
-    queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS],
+  // Set until the status request that follows a failed withdrawal request is answered.
+  const isCheckingFailure = useRef(false);
+
+  const { data, dataUpdatedAt, failureCount, failureReason } = useQuery<WithdrawalStatus>({
+    queryKey: WITHDRAW_STATUS_KEY,
     queryFn: fetchWithdrawalStatus,
     enabled: isStatusEnabled,
     refetchInterval: ({ state }) => getPollInterval(state.data?.mode),
@@ -67,17 +73,17 @@ export const useWithdrawLockedFunds = () => {
     mutationFn: armWithdrawal,
     onSuccess: async (response) => {
       // A status reply still on its way is older than this answer.
-      await queryClient.cancelQueries({ queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS] });
+      await queryClient.cancelQueries({ queryKey: WITHDRAW_STATUS_KEY });
       // POST returns the full status — push it into the query cache so the UI
       // reflects the new mode immediately without waiting for the next poll tick.
-      queryClient.setQueryData<WithdrawalStatus>([REACT_QUERY_KEYS.WITHDRAW_STATUS], response);
+      queryClient.setQueryData<WithdrawalStatus>(WITHDRAW_STATUS_KEY, response);
     },
     onError: async (error) => {
       console.error('Error arming withdrawal:', error);
-      // The agent may have started the withdrawal even if its reply was lost, which a
-      // status request already on its way may not show.
-      await queryClient.cancelQueries({ queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS] });
-      queryClient.invalidateQueries({ queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS] });
+      // The agent may have started despite a lost reply, which an earlier status request may miss.
+      await queryClient.cancelQueries({ queryKey: WITHDRAW_STATUS_KEY });
+      isCheckingFailure.current = true;
+      queryClient.invalidateQueries({ queryKey: WITHDRAW_STATUS_KEY });
     },
     onSettled: () => setIsStatusEnabled(true),
   });
@@ -95,19 +101,28 @@ export const useWithdrawLockedFunds = () => {
     if (!isRequestPending) resetMutation();
   }, [queryClient, resetMutation]);
 
-  // A finished sweep, or a later sale, changes funds_locked_in_markets.
   const mode = data?.mode;
   const fillsCount = data?.fills.length;
-  const previousMode = useRef(mode);
+
+  // A change of status outdates a request's error, unless it may have come before the failure.
+  const previousResult = useRef('');
   useEffect(() => {
-    const isFirstStatus = previousMode.current === undefined;
-    previousMode.current = mode;
-    // A change of status outdates a request's error, unless the agent is not withdrawing at all.
-    if (!isFirstStatus && mode !== 'idle') clearError();
+    if (!mode) return;
+    const result = `${mode}:${fillsCount}`;
+    const isOutdated = isCheckingFailure.current
+      ? isRunningMode(mode)
+      : result !== previousResult.current;
+    isCheckingFailure.current = false;
+    previousResult.current = result;
+    if (isOutdated) clearError();
+  }, [mode, fillsCount, dataUpdatedAt, clearError]);
+
+  // A finished sweep, or a later sale, changes funds_locked_in_markets.
+  useEffect(() => {
     if (isFinishedMode(mode)) {
       queryClient.refetchQueries({ queryKey: [REACT_QUERY_KEYS.PERFORMANCE] });
     }
-  }, [mode, fillsCount, queryClient, clearError]);
+  }, [mode, fillsCount, queryClient]);
 
   return {
     isLoading: isArming,

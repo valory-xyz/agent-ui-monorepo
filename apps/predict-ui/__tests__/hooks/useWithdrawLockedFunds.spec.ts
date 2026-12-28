@@ -110,4 +110,21 @@ describe('useWithdrawLockedFunds', () => {
       new Error('Failed to arm withdrawal: 503'),
     );
   });
+
+  it('drops the error when the agent started the withdrawal despite a failed request', async () => {
+    (global.fetch as jest.Mock).mockImplementation((_, init?: RequestInit) =>
+      Promise.resolve({
+        ok: init?.method !== 'POST',
+        status: 503,
+        json: () => Promise.resolve(mockSellingStatus),
+      }),
+    );
+    jest.spyOn(console, 'error').mockImplementation(jest.fn());
+
+    const { result } = renderHook(() => useWithdrawLockedFunds(), { wrapper: createWrapper() });
+    await act(() => result.current.initiateWithdraw().catch(jest.fn()));
+
+    await waitFor(() => expect(result.current.data?.mode).toBe('selling'));
+    await waitFor(() => expect(result.current.isError).toBe(false));
+  });
 });

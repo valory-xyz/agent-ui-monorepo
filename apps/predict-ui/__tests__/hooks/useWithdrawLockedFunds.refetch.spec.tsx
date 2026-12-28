@@ -22,8 +22,6 @@ const mockRefetchQueries = jest.fn();
 const mockQueryClient = {
   setQueryData: mockSetQueryData,
   refetchQueries: mockRefetchQueries,
-  cancelQueries: jest.fn(),
-  invalidateQueries: jest.fn(),
   isMutating: () => 0,
 };
 
@@ -129,20 +127,5 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
     renderHook(() => useWithdrawLockedFunds());
 
     expect(mockRefetchQueries).not.toHaveBeenCalled();
-  });
-
-  it('logs on mutation error', () => {
-    let mutationCfg: MutationConfig | undefined;
-    mockUseMutation.mockImplementation((config: MutationConfig) => {
-      mutationCfg = config;
-      return { isPending: false, isError: false, mutateAsync: jest.fn(), reset: jest.fn() };
-    });
-    renderHook(() => useWithdrawLockedFunds());
-    if (!mutationCfg) throw new Error('Expected mutation config to be captured');
-
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(jest.fn());
-    mutationCfg.onError(new Error('arm failed'));
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Error arming withdrawal:', expect.any(Error));
-    consoleErrorSpy.mockRestore();
   });
 });

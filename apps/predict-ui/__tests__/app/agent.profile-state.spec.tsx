@@ -10,6 +10,7 @@ import { getMockProfitOverTime } from '../../src/mocks/mockProfitOverTime';
 import { mockTradeHistory } from '../../src/mocks/mockTradeHistory';
 import { mockTradingDetails } from '../../src/mocks/mockTradingDetails';
 import { mockWithdrawalStatus } from '../../src/mocks/mockWithdrawal';
+import { WithdrawalFill, WithdrawalMode, WithdrawalStatus } from '../../src/types';
 import { closeAlert } from '../mocks/closeAlert';
 import { ALL_RETRIES } from '../mocks/retries';
 
@@ -332,7 +333,7 @@ describe('Agent profile state', () => {
 
   describe('withdrawal result', () => {
     const fill = { token_id: '0xdef', shares_sold: 1, fill_price: 0.5, ts: 1 };
-    const status = (mode: string, fills: unknown[] = []) => ({
+    const status = (mode: WithdrawalMode, fills: WithdrawalFill[] = []): WithdrawalStatus => ({
       ...mockWithdrawalStatus,
       mode,
       fills,
@@ -341,12 +342,19 @@ describe('Agent profile state', () => {
       fireEvent.click(withdrawButton());
       await advance(100);
     };
-    const holdNextRequest = () => {
+    const holdRetryAfterPartialResult = async () => {
+      responses['/withdrawal'] = status('errored', [fill]);
+      await renderPage();
+      await requestWithdrawal();
       let failRequest: () => void = jest.fn();
       responses['POST'] = new Promise((_, reject) => {
         failRequest = () => reject(new Error('timeout'));
       });
-      return () => failRequest();
+      await requestWithdrawal();
+      return async () => {
+        failRequest();
+        await advance(100);
+      };
     };
 
     it('stays while status requests fail, then shows a later sale', async () => {
@@ -378,50 +386,35 @@ describe('Agent profile state', () => {
     });
 
     it('shows that a request failed even if the status changed while it was pending', async () => {
-      responses['/withdrawal'] = status('errored', [fill]);
-      await renderPage();
-      await requestWithdrawal();
-      const failRequest = holdNextRequest();
-      await requestWithdrawal();
+      const failRetry = await holdRetryAfterPartialResult();
       responses['/withdrawal'] = status('errored', [fill, fill]);
       const performanceRequests = countRequests('/agent/performance');
       await advance(THIRTY_SECONDS);
       expect(countRequests('/agent/performance')).toBe(performanceRequests + 1);
       expect(withdrawButton()).toHaveClass('ant-btn-loading');
-      failRequest();
-      await advance(100);
+      await failRetry();
 
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
     });
 
     it('keeps a pending request when the earlier result is closed', async () => {
-      responses['/withdrawal'] = status('errored', [fill]);
-      await renderPage();
-      await requestWithdrawal();
-      const failRequest = holdNextRequest();
-      await requestWithdrawal();
+      const failRetry = await holdRetryAfterPartialResult();
       closeAlert();
       await advance(100);
       expect(withdrawButton()).toHaveClass('ant-btn-loading');
-      failRequest();
-      await advance(100);
+      await failRetry();
 
       expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
     });
 
-    it.each([
+    it.each<[WithdrawalMode, RegExp]>([
       ['armed', /Withdrawal requested/],
       ['selling', /Selling open positions/],
     ])('shows it as %s even if the reply to its request was lost', async (mode, text) => {
-      responses['/withdrawal'] = status('errored', [fill]);
-      await renderPage();
-      await requestWithdrawal();
-      const failRequest = holdNextRequest();
-      await requestWithdrawal();
+      const failRetry = await holdRetryAfterPartialResult();
       responses['/withdrawal'] = status(mode);
       await advance(THIRTY_SECONDS);
-      failRequest();
-      await advance(100);
+      await failRetry();
 
       expect(screen.queryByText('Withdrawal failed')).toBeNull();
       expect(screen.getByText(text)).toBeInTheDocument();
@@ -459,6 +452,40 @@ describe('Agent profile state', () => {
         ['Error fetching withdrawal status:', new Error('Failed to fetch withdrawal status: 503')],
       ]);
       expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['sold more', status('errored', [fill, fill])],
+      ['finished', status('complete', [fill, fill])],
+    ])('shows that a request failed after the agent had %s', async (_, unseen) => {
+      responses['/withdrawal'] = status('errored', [fill]);
+      await renderPage();
+      await requestWithdrawal();
+      responses['/withdrawal'] = unseen;
+      responses['POST'] = FAILS;
+      await requestWithdrawal();
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+
+      await advance(FIVE_MINUTES);
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+    });
+
+    it.each([
+      ['has sold more', status('errored', [fill, fill]), true],
+      ['has restarted', status('idle'), false],
+    ])('drops the error of a failed request once the agent %s', async (_, later, isPartial) => {
+      responses['/withdrawal'] = status('errored', [fill]);
+      await renderPage();
+      await requestWithdrawal();
+      responses['POST'] = FAILS;
+      await requestWithdrawal();
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+      responses['/withdrawal'] = later;
+      await advance(THIRTY_SECONDS);
+
+      expect(screen.queryByText('Withdrawal failed')).toBeNull();
+      expect(!!screen.queryByText('Partial withdrawal completed')).toBe(isPartial);
+      expect(withdrawButton()).toBeEnabled();
     });
 
     it('drops the error of a failed request once the agent is selling', async () => {
@@ -517,15 +544,18 @@ describe('Agent profile state', () => {
         expect(screen.getByText('Withdrawal complete!')).toBeInTheDocument();
       });
 
-      it.each(['idle', 'complete'])('stays failed if the agent is still %s', async (mode) => {
-        responses['/withdrawal'] = status(mode);
-        await renderPage();
-        await requestWithdrawal();
+      it.each<WithdrawalMode>(['idle', 'complete'])(
+        'stays failed if the agent is still %s',
+        async (mode) => {
+          responses['/withdrawal'] = status(mode);
+          await renderPage();
+          await requestWithdrawal();
 
-        expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
-      });
+          expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+        },
+      );
 
-      it.each(['idle', 'complete'])(
+      it.each<WithdrawalMode>(['idle', 'complete'])(
         'shows at once that a second request started the withdrawal after %s',
         async (mode) => {
           responses['/withdrawal'] = status(mode);
