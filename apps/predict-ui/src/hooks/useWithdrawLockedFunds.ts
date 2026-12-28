@@ -44,6 +44,7 @@ export const useWithdrawLockedFunds = () => {
   const [isStatusEnabled, setIsStatusEnabled] = useState(false);
   const isAwaitingStatusAfterFailure = useRef(false);
   const hasRunSinceRequest = useRef(false);
+  const [hasStartedDespiteError, setHasStartedDespiteError] = useState(false);
 
   const { data, dataUpdatedAt, failureCount, failureReason } = useQuery<WithdrawalStatus>({
     queryKey: WITHDRAW_STATUS_KEY,
@@ -89,6 +90,7 @@ export const useWithdrawLockedFunds = () => {
   const initiateWithdraw = useCallback(async () => {
     resetMutation();
     hasRunSinceRequest.current = false;
+    setHasStartedDespiteError(false);
     await mutateAsync();
   }, [mutateAsync, resetMutation]);
 
@@ -108,6 +110,9 @@ export const useWithdrawLockedFunds = () => {
   useEffect(() => {
     if (!mode) return;
     if (isRunningMode(mode)) hasRunSinceRequest.current = true;
+    // A run seen only later is the agent's own re-check, not this request's.
+    if (isAwaitingStatusAfterFailure.current && isRunningMode(mode))
+      setHasStartedDespiteError(true);
     const isOutdated = isAwaitingStatusAfterFailure.current
       ? hasRunSinceRequest.current
       : resultKey !== previousResultKey.current;
@@ -126,6 +131,7 @@ export const useWithdrawLockedFunds = () => {
   return {
     isLoading: isArming,
     isError: isArmError,
+    hasStartedDespiteError,
     data,
     initiateWithdraw,
     clearError,

@@ -261,10 +261,11 @@ describe('Agent profile state', () => {
     });
 
     it.each([
-      ['full page', mockPerformance, FULL],
-      ['waiting state', noPerformance, WAITING],
-    ])('becomes the %s within 30 seconds of the requests answering', async (_, body, title) => {
-      responses['/agent/details'] = FAILS;
+      ['full page', 'both requests', FAILS, mockPerformance, FULL],
+      ['waiting state', 'both requests', FAILS, noPerformance, WAITING],
+      ['full page', 'only performance', mockAgentDetails, mockPerformance, FULL],
+    ])('becomes the %s within 30 seconds after %s failed', async (_, __, details, body, title) => {
+      responses['/agent/details'] = details;
       responses['/agent/performance'] = FAILS;
       await renderPage();
       await advance(ALL_RETRIES);
@@ -334,17 +335,6 @@ describe('Agent profile state', () => {
 
     expectState(FULL);
     expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
-  });
-
-  it('asks again after 30 seconds when only the performance request fails', async () => {
-    responses['/agent/performance'] = FAILS;
-    await renderPage();
-    await advance(ALL_RETRIES);
-    expectState(ERROR);
-
-    responses['/agent/performance'] = mockPerformance;
-    await advance(THIRTY_SECONDS);
-    expectState(FULL);
   });
 
   describe('withdrawal result', () => {
@@ -592,6 +582,26 @@ describe('Agent profile state', () => {
       await advance(FIVE_SECONDS);
 
       expect(screen.getByText(title)).toBeInTheDocument();
+    });
+
+    it.each([
+      ['a partial', [fill]],
+      ['a failed', []],
+    ])('keeps %s result closed when the agent checks again by itself', async (_, fills) => {
+      await renderAndRequestWithdrawal(status('errored', fills));
+      closeAlert();
+      responses['POST'] = FAILS;
+      await requestWithdrawal();
+      closeAlert();
+      await advance(THIRTY_SECONDS);
+      responses['/withdrawal'] = status('selling');
+      await advance(THIRTY_SECONDS);
+      expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+      responses['/withdrawal'] = status('errored', fills);
+      await advance(FIVE_SECONDS);
+
+      expect(withdrawButton()).toBeEnabled();
+      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('keeps a result closed that was closed while a failed request was pending', async () => {

@@ -31,6 +31,7 @@ const mockHook = (overrides: Partial<ReturnType<typeof useWithdrawLockedFunds>> 
   mockedHook.mockReturnValue({
     isLoading: false,
     isError: false,
+    hasStartedDespiteError: false,
     data: buildStatus(),
     initiateWithdraw: jest.fn(),
     clearError: jest.fn(),

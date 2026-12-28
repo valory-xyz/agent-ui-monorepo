@@ -219,7 +219,8 @@ type WithdrawLockedFundsProps = {
 };
 
 export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLockedFundsProps) => {
-  const { isLoading, isError, data, initiateWithdraw, clearError } = useWithdrawLockedFunds();
+  const { isLoading, isError, hasStartedDespiteError, data, initiateWithdraw, clearError } =
+    useWithdrawLockedFunds();
   const [dismissedResultKey, setDismissedResultKey] = useState<string | null>(null);
 
   const mode = data?.mode;
@@ -227,14 +228,11 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
   const isFailedResult = mode === 'errored' && !hasSold;
   const resultKey = getResultKey(data);
   const seenResultKey = useRef(resultKey);
-  const hasClosedRequestError = useRef(false);
 
-  // The request had started a withdrawal after all, so its result is a new one.
+  // The result of the withdrawal it started is a new one, even if it equals the closed one.
   useEffect(() => {
-    if (!isRunningMode(mode) || !hasClosedRequestError.current) return;
-    hasClosedRequestError.current = false;
-    setDismissedResultKey(null);
-  }, [mode]);
+    if (hasStartedDespiteError) setDismissedResultKey(null);
+  }, [hasStartedDespiteError]);
 
   const handleInitiate = useCallback(async () => {
     // The earlier request's error may cover a result the user has not seen, or has closed.
@@ -254,7 +252,6 @@ export const WithdrawLockedFunds = ({ lockedAmount, marketName }: WithdrawLocked
     const isCoveringResult = isError && !isFailedResult;
     if (!isCoveringResult) seenResultKey.current = resultKey;
     setDismissedResultKey(seenResultKey.current);
-    hasClosedRequestError.current = isError;
     clearError();
   }, [isError, isFailedResult, resultKey, clearError]);
 
