@@ -38,8 +38,7 @@ const armWithdrawal = async (): Promise<WithdrawalStatus> => {
 
 export const useWithdrawLockedFunds = () => {
   const queryClient = useQueryClient();
-  // Status requests are opt-in — only enabled once the user's first request settles.
-  // Until then, the page does not hit the withdrawal API.
+  // The status is only needed after a withdrawal request, so opening the page does not fetch it.
   const [isStatusEnabled, setIsStatusEnabled] = useState(false);
 
   const { data, failureCount, failureReason } = useQuery<WithdrawalStatus>({
@@ -73,9 +72,11 @@ export const useWithdrawLockedFunds = () => {
       // reflects the new mode immediately without waiting for the next poll tick.
       queryClient.setQueryData<WithdrawalStatus>([REACT_QUERY_KEYS.WITHDRAW_STATUS], response);
     },
-    onError: (error) => {
+    onError: async (error) => {
       console.error('Error arming withdrawal:', error);
-      // The agent may have started the withdrawal even if its reply was lost.
+      // The agent may have started the withdrawal even if its reply was lost, which a
+      // status request already on its way may not show.
+      await queryClient.cancelQueries({ queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS] });
       queryClient.invalidateQueries({ queryKey: [REACT_QUERY_KEYS.WITHDRAW_STATUS] });
     },
     onSettled: () => setIsStatusEnabled(true),
@@ -101,8 +102,8 @@ export const useWithdrawLockedFunds = () => {
   useEffect(() => {
     const isFirstStatus = previousMode.current === undefined;
     previousMode.current = mode;
-    // Only a change of status outdates the error of a request.
-    if (!isFirstStatus) clearError();
+    // A change of status outdates a request's error, unless the agent is not withdrawing at all.
+    if (!isFirstStatus && mode !== 'idle') clearError();
     if (isFinishedMode(mode)) {
       queryClient.refetchQueries({ queryKey: [REACT_QUERY_KEYS.PERFORMANCE] });
     }

@@ -461,20 +461,30 @@ describe('Agent profile state', () => {
       expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
     });
 
-    it.each([
-      ['selling', /Selling open positions/],
-      ['idle', /^Sell positions and withdraw$/],
-    ])('drops the error of a failed request once the agent is %s', async (mode, text) => {
+    it('drops the error of a failed request once the agent is selling', async () => {
       responses['/withdrawal'] = status('errored');
       await renderPage();
       await requestWithdrawal();
       responses['/withdrawal'] = FAILS;
       await requestWithdrawal();
-      responses['/withdrawal'] = status(mode);
+      responses['/withdrawal'] = status('selling');
       await advance(THIRTY_SECONDS);
 
       expect(screen.queryByText('Withdrawal failed')).toBeNull();
-      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+    });
+
+    it('shows that a request failed after the agent restarted', async () => {
+      responses['/withdrawal'] = status('complete');
+      await renderPage();
+      await requestWithdrawal();
+      closeAlert();
+      responses['/withdrawal'] = status('idle');
+      responses['POST'] = FAILS;
+      await requestWithdrawal();
+
+      expect(screen.getByText('Withdrawal failed')).toBeInTheDocument();
+      expect(withdrawButton()).toBeEnabled();
     });
 
     it('does not bring the error back once the sale that followed it is done', async () => {
@@ -528,6 +538,21 @@ describe('Agent profile state', () => {
           expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
         },
       );
+
+      it.each([
+        ['unanswered', new Promise(jest.fn())],
+        ['being retried', FAILS],
+      ])('replaces a status request still %s after a second request', async (_, earlier) => {
+        responses['/withdrawal'] = earlier;
+        await renderPage();
+        await requestWithdrawal();
+        await advance(FIVE_MINUTES);
+        responses['/withdrawal'] = status('selling');
+        await requestWithdrawal();
+
+        expect(screen.queryByText('Withdrawal failed')).toBeNull();
+        expect(screen.getByText(/Selling open positions/)).toBeInTheDocument();
+      });
 
       it('stays closed when the status arrives after it was closed', async () => {
         responses['/withdrawal'] = FAILS;

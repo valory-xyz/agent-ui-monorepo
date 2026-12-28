@@ -22,6 +22,7 @@ const mockRefetchQueries = jest.fn();
 const mockQueryClient = {
   setQueryData: mockSetQueryData,
   refetchQueries: mockRefetchQueries,
+  cancelQueries: jest.fn(),
   invalidateQueries: jest.fn(),
   isMutating: () => 0,
 };

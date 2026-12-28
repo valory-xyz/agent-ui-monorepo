@@ -174,8 +174,6 @@ describe('WithdrawLockedFunds', () => {
           positions_sold: 4,
           positions_total: 7,
         }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
       });
       renderCard();
       expect(
@@ -338,8 +336,6 @@ describe('WithdrawLockedFunds', () => {
           positions_stuck: 1,
           fills: [fakeFill, fakeFill],
         }),
-        initiateWithdraw: jest.fn(),
-        clearError: jest.fn(),
       });
       renderCard();
       expect(screen.getByText('Partial withdrawal completed')).toBeInTheDocument();
