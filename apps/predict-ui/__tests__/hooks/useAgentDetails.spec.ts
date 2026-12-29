@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 
 import { useAgentDetails } from '../../src/hooks/useAgentDetails';
+import { createQueryClient } from '../../src/utils/queryClient';
+import { ALL_RETRIES } from '../mocks/retries';
 
-const createWrapper = () => {
-  const queryClient = new QueryClient({
+const createWrapper = (
+  queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  }),
+) => {
   return ({ children }: { children: React.ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient }, children);
 };
@@ -40,6 +43,8 @@ describe('useAgentDetails', () => {
   afterEach(() => {
     const g = global as unknown as Record<string, unknown>;
     delete g['fetch'];
+    jest.restoreAllMocks();
+    jest.useRealTimers();
   });
 
   it('calls /agent/details and /agent/performance endpoints', async () => {
@@ -55,17 +60,17 @@ describe('useAgentDetails', () => {
 
     const { result } = renderHook(() => useAgentDetails(), { wrapper: createWrapper() });
 
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(result.current.state).toBe('full'));
 
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/agent/details'));
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/agent/performance'));
   });
 
-  it('returns isLoading=true initially', () => {
+  it('returns the loading state initially', () => {
     (global.fetch as jest.Mock).mockImplementation(() => new Promise(jest.fn()));
 
     const { result } = renderHook(() => useAgentDetails(), { wrapper: createWrapper() });
-    expect(result.current.isLoading).toBe(true);
+    expect(result.current.state).toBe('loading');
   });
 
   it('returns data after successful fetch', async () => {
@@ -81,7 +86,7 @@ describe('useAgentDetails', () => {
 
     const { result } = renderHook(() => useAgentDetails(), { wrapper: createWrapper() });
 
-    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    await waitFor(() => expect(result.current.state).toBe('full'));
 
     expect(result.current.data.agentDetails).toEqual(mockAgentDetailsData);
     expect(result.current.data.performance).toEqual(mockPerformanceData);
@@ -95,5 +100,53 @@ describe('useAgentDetails', () => {
     // data.agentDetails remains undefined on failure; retry logic delays error state
     await waitFor(() => expect(result.current.data.agentDetails).toBeUndefined());
     expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/agent/details'));
+  });
+
+  it('logs the HTTP status of requests that keep failing', async () => {
+    jest.useFakeTimers();
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(jest.fn());
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: false, status: 503 });
+
+    renderHook(() => useAgentDetails(), { wrapper: createWrapper(createQueryClient()) });
+    await act(() => jest.advanceTimersByTimeAsync(ALL_RETRIES));
+
+    expect(consoleError.mock.calls.map(([, , error]) => error.message)).toEqual([
+      'Failed to fetch agent details: 503',
+      'Failed to fetch agent performance: 503',
+    ]);
+  });
+
+  describe('agentDetailsState', () => {
+    const PENDING = new Promise(jest.fn());
+
+    beforeEach(() => jest.useFakeTimers());
+
+    const settle = async (details: unknown, performance: unknown) => {
+      (global.fetch as jest.Mock).mockImplementation((url: string) =>
+        Promise.resolve(url.includes('/agent/details') ? details : performance),
+      );
+      const { result } = renderHook(() => useAgentDetails(), { wrapper: createWrapper() });
+      await act(() => jest.advanceTimersByTimeAsync(ALL_RETRIES));
+      return result.current;
+    };
+    const answer = (body: unknown) => ({ ok: true, json: () => Promise.resolve(body) });
+
+    it('is loading while the details request is pending', async () => {
+      const { agentDetailsState } = await settle(PENDING, answer(mockPerformanceData));
+      expect(agentDetailsState).toBe('loading');
+    });
+
+    it('is error once the details request failed after its retries', async () => {
+      const { agentDetailsState } = await settle({ ok: false }, answer(mockPerformanceData));
+      expect(agentDetailsState).toBe('error');
+    });
+
+    it('is loaded even when the performance request failed', async () => {
+      const { agentDetailsState, state } = await settle(answer(mockAgentDetailsData), {
+        ok: false,
+      });
+      expect(agentDetailsState).toBe('loaded');
+      expect(state).toBe('error');
+    });
   });
 });

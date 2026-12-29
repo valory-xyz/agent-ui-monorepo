@@ -2,12 +2,6 @@ import { renderHook } from '@testing-library/react';
 
 import { useWithdrawLockedFunds } from '../../src/hooks/useWithdrawLockedFunds';
 
-type MutationConfig = {
-  mutationFn: () => Promise<unknown>;
-  onSuccess: (data: unknown) => void;
-  onError: (error: unknown) => void;
-};
-
 type QueryConfig = {
   enabled: boolean;
   queryFn: () => Promise<unknown>;
@@ -17,16 +11,16 @@ type QueryConfig = {
 
 const mockUseMutation = jest.fn();
 const mockUseQuery = jest.fn();
-const mockSetQueryData = jest.fn();
 const mockRefetchQueries = jest.fn();
+const mockQueryClient = {
+  refetchQueries: mockRefetchQueries,
+  isMutating: () => 0,
+};
 
 jest.mock('@tanstack/react-query', () => ({
-  useMutation: (config: MutationConfig) => mockUseMutation(config),
+  useMutation: () => mockUseMutation(),
   useQuery: (config: QueryConfig) => mockUseQuery(config),
-  useQueryClient: () => ({
-    setQueryData: mockSetQueryData,
-    refetchQueries: mockRefetchQueries,
-  }),
+  useQueryClient: () => mockQueryClient,
 }));
 
 describe('useWithdrawLockedFunds — query/mutation config', () => {
@@ -63,11 +57,15 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
     expect(cfg.refetchInterval({ state: { data: { mode: 'selling' } } })).toBe(2000);
   });
 
-  it('stops polling when idle, complete, or errored', () => {
+  it('keeps checking a finished result every 30s', () => {
+    const cfg = captureQueryConfig();
+    expect(cfg.refetchInterval({ state: { data: { mode: 'complete' } } })).toBe(30000);
+    expect(cfg.refetchInterval({ state: { data: { mode: 'errored' } } })).toBe(30000);
+  });
+
+  it('stops polling when idle, as after an agent restart', () => {
     const cfg = captureQueryConfig();
     expect(cfg.refetchInterval({ state: { data: { mode: 'idle' } } })).toBe(false);
-    expect(cfg.refetchInterval({ state: { data: { mode: 'complete' } } })).toBe(false);
-    expect(cfg.refetchInterval({ state: { data: { mode: 'errored' } } })).toBe(false);
     expect(cfg.refetchInterval({ state: {} })).toBe(false);
   });
 
@@ -78,7 +76,7 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
 
   it('refetches the agent performance query when the sweep reaches complete', () => {
     mockUseQuery.mockReturnValue({
-      data: { mode: 'complete' },
+      data: { mode: 'complete', fills: [] },
       isLoading: false,
       isError: false,
     });
@@ -89,7 +87,7 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
 
   it('refetches the agent performance query when the sweep reaches errored', () => {
     mockUseQuery.mockReturnValue({
-      data: { mode: 'errored' },
+      data: { mode: 'errored', fills: [] },
       isLoading: false,
       isError: false,
     });
@@ -98,29 +96,28 @@ describe('useWithdrawLockedFunds — query/mutation config', () => {
     expect(mockRefetchQueries).toHaveBeenCalledWith({ queryKey: ['agentPerformance'] });
   });
 
+  it('refetches performance again only when a finished result gains fills', () => {
+    const setFills = (fills: unknown[]) =>
+      mockUseQuery.mockReturnValue({ data: { mode: 'complete', fills } });
+    setFills([]);
+    const { rerender } = renderHook(() => useWithdrawLockedFunds());
+    setFills([]);
+    rerender();
+    expect(mockRefetchQueries).toHaveBeenCalledTimes(1);
+
+    setFills([{}]);
+    rerender();
+    expect(mockRefetchQueries).toHaveBeenCalledTimes(2);
+  });
+
   it('does NOT refetch the agent performance query for non-terminal modes', () => {
     mockUseQuery.mockReturnValue({
-      data: { mode: 'selling' },
+      data: { mode: 'selling', fills: [] },
       isLoading: false,
       isError: false,
     });
     renderHook(() => useWithdrawLockedFunds());
 
     expect(mockRefetchQueries).not.toHaveBeenCalled();
-  });
-
-  it('logs on mutation error', () => {
-    let mutationCfg: MutationConfig | undefined;
-    mockUseMutation.mockImplementation((config: MutationConfig) => {
-      mutationCfg = config;
-      return { isPending: false, isError: false, mutateAsync: jest.fn(), reset: jest.fn() };
-    });
-    renderHook(() => useWithdrawLockedFunds());
-    if (!mutationCfg) throw new Error('Expected mutation config to be captured');
-
-    const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(jest.fn());
-    mutationCfg.onError(new Error('arm failed'));
-    expect(consoleErrorSpy).toHaveBeenCalledWith('Error arming withdrawal:', expect.any(Error));
-    consoleErrorSpy.mockRestore();
   });
 });

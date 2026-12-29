@@ -276,9 +276,10 @@ afterEach(() => jest.restoreAllMocks());
 
 ### `predict-ui`
 - Layout (no router): AgentDetails → Performance → ProfitOverTime (Recharts) → TradeHistory (paginated with PositionDetailsModal) → Strategy → WithdrawLockedFunds. The agent's goal chat moved to Pearl's Overview and is not part of this UI.
+- **Profile state** (`loading | error | waiting | full`) is worked out in `useAgentDetails.ts` from both the details and performance requests. `waiting` (a new agent without data) and `error` replace the data sections, and hide the dates row when both dates are missing; all states but `loading` share `AgentLayout`.
 - `REACT_APP_AGENT_NAME` ∈ {`omenstrat_trader`, `polystrat_trader`}; falls back to `omenstrat_trader` with a console warning if missing/invalid. Theme + background image + market label (`"Omen"` vs `"Polymarket"`) switch on the value.
 - `src/env.d.ts` augments `ImportMetaEnv`. `src/hooks/useTradeHistory.ts` adds an artificial 1s delay for pagination UX.
-- **Withdrawal state machine** in `useWithdrawLockedFunds.ts`: states `idle → armed → selling → complete/errored`. POST `/withdrawal` arms the flow; the GET query polls every 2s while `armed` or `selling`; on terminal state, the hook invalidates the performance query so `funds_locked_in_markets` refreshes.
+- **Withdrawal state machine** in `useWithdrawLockedFunds.ts`: states `idle → armed → selling → complete/errored`. POST `/withdrawal` arms the flow; once it settles, even with an error, the GET query polls quickly while `armed` or `selling` and slowly once `complete` or `errored`; on a terminal state, and when its fills grow, the hook refetches the performance query so `funds_locked_in_markets` refreshes.
 - External: `POLYMARKET_PROFILE_BASE_URL`, OLAS-on-xDAI price via CoinGecko.
 
 ---

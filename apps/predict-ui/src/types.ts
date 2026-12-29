@@ -3,9 +3,9 @@ import { CurrencyCode } from './constants/currency';
 export type TradingType = 'risky' | 'balanced';
 
 export type AgentDetailsResponse = {
-  id: string;
-  created_at: string;
-  last_active_at: string;
+  id: string | null;
+  created_at: string | null;
+  last_active_at: string | null;
 };
 
 export type TradingDetailsResponse = {
@@ -16,26 +16,43 @@ export type TradingDetailsResponse = {
 
 export type AgentWindow = '7d' | '30d' | '90d' | 'lifetime';
 
+/** `null` or `undefined` while the agent has no data for it. */
+export type MetricValue = number | null | undefined;
+
+type AgentMetrics = {
+  all_time_funds_used?: MetricValue;
+  all_time_profit?: MetricValue;
+  funds_locked_in_markets?: MetricValue;
+  available_funds?: MetricValue;
+  roi?: MetricValue;
+};
+
 export type AgentMetricsResponse = {
   agent_id: string;
   window: AgentWindow;
   currency: 'USD'; // other currencies may be added in the future
-  metrics: {
-    all_time_funds_used: number;
-    all_time_profit: number;
-    funds_locked_in_markets: number;
-    available_funds: number;
-    roi: number;
-  };
+  metrics: AgentMetrics | null;
   stats: {
-    predictions_made: number;
-    /**
-     * 0-1 (e.g. 0.53 = 53%).
-     * `null` indicates no data available
-     */
-    prediction_accuracy: number | null;
-  };
+    predictions_made?: MetricValue;
+    /** 0-1 (e.g. 0.53 = 53%). */
+    prediction_accuracy?: MetricValue;
+  } | null;
 };
+
+export type RequestState = 'loading' | 'error' | 'loaded';
+
+export type PerformanceWithMetrics = AgentMetricsResponse & { metrics: AgentMetrics };
+
+/** What both requests answered; `null` when the agent answers JSON `null`. */
+type ProfileData = {
+  agentDetails: AgentDetailsResponse | null;
+  performance: AgentMetricsResponse | null;
+};
+
+export type Profile =
+  | { state: 'loading' | 'error'; data: Partial<ProfileData> }
+  | { state: 'waiting'; data: ProfileData }
+  | { state: 'full'; data: ProfileData & { performance: PerformanceWithMetrics } };
 
 export type PredictionStatus = 'pending' | 'won' | 'lost' | 'invalid';
 
@@ -143,6 +160,8 @@ export type AgentLeaderboardResponse = {
 };
 
 export type WithdrawalMode = 'idle' | 'armed' | 'selling' | 'complete' | 'errored';
+
+export type RunningWithdrawalMode = Extract<WithdrawalMode, 'armed' | 'selling'>;
 
 export type WithdrawalVenue = 'polymarket' | 'omen';
 

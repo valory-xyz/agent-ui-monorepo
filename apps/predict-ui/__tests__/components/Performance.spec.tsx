@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import { AgentPerformance } from '../../src/components/Performance';
-import { AgentMetricsResponse } from '../../src/types';
+import { PerformanceWithMetrics } from '../../src/types';
 
-const mockPerformance: AgentMetricsResponse = {
+const mockPerformance: PerformanceWithMetrics = {
   agent_id: 'agent_123',
   window: 'lifetime',
   currency: 'USD',
@@ -19,6 +19,8 @@ const mockPerformance: AgentMetricsResponse = {
     prediction_accuracy: 0.53,
   },
 };
+
+const metricCell = (label: string) => screen.getByText(label).closest('.ant-col');
 
 describe('AgentPerformance', () => {
   it('renders the "Performance" heading', () => {
@@ -45,11 +47,11 @@ describe('AgentPerformance', () => {
   it('renders prediction_accuracy as percentage', () => {
     render(<AgentPerformance performance={mockPerformance} />);
     // 0.53 → "53.00%"
-    expect(screen.getByText('53.00%')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '53.00%' })).toBeInTheDocument();
   });
 
   it('shows text variant message when prediction_accuracy is null', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: PerformanceWithMetrics = {
       ...mockPerformance,
       stats: { ...mockPerformance.stats, prediction_accuracy: null },
     };
@@ -58,7 +60,7 @@ describe('AgentPerformance', () => {
   });
 
   it('shows "0.00%" when prediction_accuracy is 0', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: PerformanceWithMetrics = {
       ...mockPerformance,
       stats: { ...mockPerformance.stats, prediction_accuracy: 0 },
     };
@@ -67,7 +69,7 @@ describe('AgentPerformance', () => {
   });
 
   it('shows "0" when predictions_made is 0', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: PerformanceWithMetrics = {
       ...mockPerformance,
       stats: { ...mockPerformance.stats, predictions_made: 0 },
     };
@@ -76,25 +78,59 @@ describe('AgentPerformance', () => {
   });
 
   it('falls back to "$" for an unknown currency code at runtime', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: PerformanceWithMetrics = {
       ...mockPerformance,
-      currency: 'XYZ' as unknown as AgentMetricsResponse['currency'],
+      currency: 'XYZ' as unknown as PerformanceWithMetrics['currency'],
     };
-    expect(() => render(<AgentPerformance performance={perf} />)).not.toThrow();
-    expect(screen.getByText('Performance')).toBeInTheDocument();
+    render(<AgentPerformance performance={perf} />);
+    expect(metricCell('All time funds used')).toHaveTextContent('$20.55');
   });
 
-  it('shows 0.00% ROI in tooltip text when roi is null at runtime', () => {
-    // roi is typed as number but can be null at runtime (API may return null)
-    const metrics = { ...mockPerformance.metrics, roi: null as unknown as number };
-    const perf: AgentMetricsResponse = { ...mockPerformance, metrics };
-    // Should not throw — null roi falls back to 0 via ?? 0
-    expect(() => render(<AgentPerformance performance={perf} />)).not.toThrow();
-    expect(screen.getByText('Performance')).toBeInTheDocument();
+  const renderWithMetrics = (metrics: Partial<PerformanceWithMetrics['metrics']>) =>
+    render(
+      <AgentPerformance
+        performance={{ ...mockPerformance, metrics: { ...mockPerformance.metrics, ...metrics } }}
+      />,
+    );
+
+  describe.each([
+    ['All time funds used', 'all_time_funds_used'],
+    ['All time profit', 'all_time_profit'],
+    ['Funds locked in markets', 'funds_locked_in_markets'],
+    ['Available funds', 'available_funds'],
+  ])('%s', (label, key) => {
+    it.each([
+      [null, 'n/a'],
+      [undefined, 'n/a'],
+      [0, '$0'],
+    ])('shows %s as "%s"', (value, text) => {
+      renderWithMetrics({ [key]: value });
+      expect(metricCell(label)).toHaveTextContent(text);
+    });
+  });
+
+  it.each([
+    [null, 'ROI of n/a.'],
+    [undefined, 'ROI of n/a.'],
+    [0, 'ROI of 0.00%.'],
+  ])('shows a ROI of %s in the "All time profit" tooltip as "%s"', async (roi, text) => {
+    renderWithMetrics({ roi });
+    const icon = metricCell('All time profit')?.querySelector('.anticon');
+    if (!icon) throw new Error('Expected a tooltip icon');
+    fireEvent.mouseEnter(icon);
+    expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
+  });
+
+  it('handles missing stats', () => {
+    render(<AgentPerformance performance={{ ...mockPerformance, stats: {} }} />);
+    expect(metricCell('Predictions made')).toHaveTextContent('n/a');
+    const fallback = 'Will appear with the first resolved market.';
+    expect(screen.getByText(fallback)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: fallback })).toBeNull();
   });
 
   it('renders with all zero metric values', () => {
-    const perf: AgentMetricsResponse = {
+    const perf: PerformanceWithMetrics = {
       ...mockPerformance,
       metrics: {
         all_time_funds_used: 0,

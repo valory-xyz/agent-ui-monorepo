@@ -13,8 +13,8 @@ export const getTime = (isoString?: string) => {
 };
 
 type AgentDetailsProps = {
-  createdAt?: string;
-  lastActiveAt?: string;
+  createdAt?: string | null;
+  lastActiveAt?: string | null;
 };
 
 export const AgentDetails = ({ createdAt, lastActiveAt }: AgentDetailsProps) => (
