@@ -30,9 +30,13 @@ describe('NewSession', () => {
     expect(screen.getByText('Session')).toBeInTheDocument();
     expect(screen.getByText('New session')).toBeInTheDocument();
     expect(
-      screen.getByText('Open Claude Desktop with your Connect agent ready to work.'),
+      screen.getByText(
+        'Open Claude Desktop with your Connect agent ready to work.',
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /New Connect Session/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /New Connect Session/ }),
+    ).toBeInTheDocument();
   });
 
   it('names the selected coding tool', () => {
@@ -49,7 +53,9 @@ describe('NewSession', () => {
       renderComponent(harness);
 
       expect(
-        screen.getByText('Open your coding tool with your Connect agent ready to work.'),
+        screen.getByText(
+          'Open your coding tool with your Connect agent ready to work.',
+        ),
       ).toBeInTheDocument();
     },
   );
@@ -58,12 +64,15 @@ describe('NewSession', () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: true,
       status: 200,
-      json: () => Promise.resolve({ launched: true, harness: 'claude_code_desktop' }),
+      json: () =>
+        Promise.resolve({ launched: true, harness: 'claude_code_desktop' }),
     });
 
     renderComponent();
 
-    fireEvent.click(screen.getByRole('button', { name: /New Connect Session/ }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /New Connect Session/ }),
+    );
 
     await waitFor(() =>
       expect(global.fetch).toHaveBeenCalledWith(
@@ -88,10 +97,14 @@ describe('NewSession', () => {
 
     const { container } = renderComponent();
 
-    fireEvent.click(screen.getByRole('button', { name: /New Connect Session/ }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /New Connect Session/ }),
+    );
 
     await waitFor(() =>
-      expect(screen.getByText('Claude Desktop did not handle the deep link.')).toBeInTheDocument(),
+      expect(
+        screen.getByText('Claude Desktop did not handle the deep link.'),
+      ).toBeInTheDocument(),
     );
 
     const closeButton = container.querySelector('.ant-alert-close-icon');
@@ -105,6 +118,33 @@ describe('NewSession', () => {
     );
   });
 
+  it.each([
+    "OCB can't run: bubblewrap isn't installed. Install it and retry, or choose another coding tool on the Profile tab.",
+    "OCB isn't available on Windows yet. Choose another coding tool on the Profile tab.",
+    "OCB isn't available on this chain yet. Choose another coding tool on the Profile tab.",
+  ])('shows why OCB CLI did not open: %s', async (error) => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          launched: false,
+          harness: 'ocb_cli',
+          requested: 'ocb_cli',
+          reason: 'not_opened',
+          error,
+          session_id: 's-1',
+        }),
+    });
+
+    renderComponent('ocb_cli');
+    fireEvent.click(
+      screen.getByRole('button', { name: /New Connect Session/ }),
+    );
+
+    expect(await screen.findByText(error)).toBeInTheDocument();
+  });
+
   it('shows the not-ready message on 503', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: false,
@@ -114,11 +154,15 @@ describe('NewSession', () => {
 
     renderComponent();
 
-    fireEvent.click(screen.getByRole('button', { name: /New Connect Session/ }));
+    fireEvent.click(
+      screen.getByRole('button', { name: /New Connect Session/ }),
+    );
 
     await waitFor(() =>
       expect(
-        screen.getByText('The agent is still starting up. Please try again shortly.'),
+        screen.getByText(
+          'The agent is still starting up. Please try again shortly.',
+        ),
       ).toBeInTheDocument(),
     );
   });

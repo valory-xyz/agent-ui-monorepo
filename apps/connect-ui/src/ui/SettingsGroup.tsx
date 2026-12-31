@@ -81,6 +81,8 @@ const RowDescription = styled.p`
 type SettingsRowProps = {
   title: string;
   description: string;
+  /** A second line under the description. */
+  note?: string;
   control: ReactNode;
   children?: ReactNode;
   /** Closing the alert must clear `error`, or a later failure never shows. */
@@ -90,6 +92,7 @@ type SettingsRowProps = {
 export const SettingsRow = ({
   title,
   description,
+  note,
   control,
   children,
   failure,
@@ -99,6 +102,7 @@ export const SettingsRow = ({
       <RowText>
         <RowTitle>{title}</RowTitle>
         <RowDescription>{description}</RowDescription>
+        {note && <RowDescription>{note}</RowDescription>}
       </RowText>
       {control}
     </RowMain>
