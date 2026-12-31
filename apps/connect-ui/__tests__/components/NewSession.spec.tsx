@@ -105,6 +105,31 @@ describe('NewSession', () => {
     );
   });
 
+  it.each([
+    "OCB can't run: bubblewrap isn't installed. Install it and retry, or choose another coding tool on the Profile tab.",
+    "OCB isn't available on Windows yet. Choose another coding tool on the Profile tab.",
+    "OCB isn't available on this chain yet. Choose another coding tool on the Profile tab.",
+  ])('shows why OCB CLI did not open: %s', async (error) => {
+    (global.fetch as jest.Mock).mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          launched: false,
+          harness: 'ocb_cli',
+          requested: 'ocb_cli',
+          reason: 'not_opened',
+          error,
+          session_id: 's-1',
+        }),
+    });
+
+    renderComponent('ocb_cli');
+    fireEvent.click(screen.getByRole('button', { name: /New Connect Session/ }));
+
+    expect(await screen.findByText(error)).toBeInTheDocument();
+  });
+
   it('shows the not-ready message on 503', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: false,

@@ -30,9 +30,12 @@ const LEGACY_HARNESSES: { id: Harness; available: true }[] = [
 const unavailableText = (reason: string) =>
   hasKey(UNAVAILABLE_TEXT, reason) ? UNAVAILABLE_TEXT[reason] : UNAVAILABLE_FALLBACK;
 
+const reasonFor = (option: HarnessOption) =>
+  option.available ? undefined : unavailableText(option.unavailable_reason);
+
 const toOption = (option: HarnessOption) => {
   const label = harnessLabel(option.id);
-  const reason = option.available ? undefined : unavailableText(option.unavailable_reason);
+  const reason = reasonFor(option);
   return {
     value: option.id,
     disabled: !option.available,
@@ -85,16 +88,19 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
   const options = (settings.harnesses ?? LEGACY_HARNESSES)
     .filter(({ id }) => isKnownHarness(id))
     .map(toOption);
+  const selected = settings.harnesses?.find(({ id }) => id === settings.harness);
 
   return (
     <SettingsRow
       title="Coding tool"
       description="Where Connect sessions open."
+      note={selected && reasonFor(selected)}
       control={
         <StyledSelect
           variant="filled"
           value={settings.harness}
           options={options}
+          labelRender={() => harnessLabel(settings.harness) ?? settings.harness}
           loading={isPending}
           onChange={(value) => isKnownHarness(value) && mutate({ harness: value })}
           popupMatchSelectWidth={false}

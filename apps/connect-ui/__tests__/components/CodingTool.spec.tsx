@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { CodingTool } from '../../src/components/CodingTool/CodingTool';
+import { useSettings } from '../../src/hooks/useSettings';
+import { MOCK_OCB_OPTIONS } from '../../src/mocks/mockSettings';
 import { ConnectSettings, HarnessOption } from '../../src/types';
 
 const harnesses: HarnessOption[] = [
@@ -35,6 +37,11 @@ const optionLabels = () =>
     (option) => option.textContent,
   );
 
+const selectedLabel = (container: HTMLElement) =>
+  container.querySelector('.ant-select-selection-item')?.textContent;
+
+const lineBelowDescription = () => screen.getByText('Where Connect sessions open.').nextSibling;
+
 const renderComponent = (props: ConnectSettings = settings) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -67,7 +74,21 @@ describe('CodingTool', () => {
   it('shows a coding tool this build does not know as Connect names it', () => {
     const { container } = renderComponent({ ...settings, harness: 'future_tool' });
 
-    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent('future_tool');
+    expect(selectedLabel(container)).toBe('future_tool');
+  });
+
+  it('shows the reason for a selected tool this build does not know', () => {
+    const { container } = renderComponent({
+      ...settings,
+      harness: 'future_tool',
+      harnesses: [
+        ...harnesses,
+        { id: 'future_tool', available: false, unavailable_reason: 'bubblewrap_missing' },
+      ],
+    });
+
+    expect(selectedLabel(container)).toBe('future_tool');
+    expect(lineBelowDescription()).toHaveTextContent('Install bubblewrap to use on Linux');
   });
 
   it('offers the harnesses the server lists, in its order', async () => {
@@ -141,22 +162,61 @@ describe('CodingTool', () => {
     },
   );
 
-  it('shows Claude Code CLI selected and OCB CLI explained when a saved OCB CLI lacks bubblewrap', async () => {
-    // Connect answers with its default tool while the saved OCB CLI is unavailable
-    const { container } = renderComponent({
-      ...withOcb({ id: 'ocb_cli', available: false, unavailable_reason: 'bubblewrap_missing' }),
-      harness: 'claude_code_cli',
-    });
+  it.each([
+    ['windows_unsupported', 'Not available on Windows yet'],
+    ['model_unavailable', 'Not available on this chain yet'],
+    ['bubblewrap_missing', 'Install bubblewrap to use on Linux'],
+    ['kernel_too_old', 'Not available here yet'],
+  ])(
+    'names a selected OCB CLI in the control and its reason below when %s',
+    (unavailable_reason, text) => {
+      const { container } = renderComponent({
+        ...withOcb({ id: 'ocb_cli', available: false, unavailable_reason }),
+        harness: 'ocb_cli',
+      });
 
-    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent(
-      'Claude Code CLI',
+      expect(selectedLabel(container)).toBe('OCB CLI');
+      expect(lineBelowDescription()).toHaveTextContent(text);
+    },
+  );
+
+  it('shows no reason below the description when the selected tool is available', () => {
+    renderComponent(withOcb(MOCK_OCB_OPTIONS.bubblewrap_missing));
+
+    expect(lineBelowDescription()).toBeNull();
+  });
+
+  it('saves another tool and drops the reason when the selected one is unavailable', async () => {
+    let served: ConnectSettings = {
+      ...withOcb(MOCK_OCB_OPTIONS.bubblewrap_missing),
+      harness: 'ocb_cli',
+    };
+    (global.fetch as jest.Mock).mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') served = { ...served, ...JSON.parse(String(init.body)) };
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(served),
+      });
+    });
+    const Loaded = () => {
+      const { data } = useSettings();
+      return data ? <CodingTool settings={data} /> : null;
+    };
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <Loaded />
+      </QueryClientProvider>,
     );
+    await screen.findByText('Where Connect sessions open.');
+    expect(lineBelowDescription()).toHaveTextContent('Install bubblewrap to use on Linux');
 
     openDropdown(container);
-    const reason = await screen.findByText('Install bubblewrap to use on Linux');
-    const option = reason.closest('.ant-select-item-option');
-    expect(option).toHaveClass('ant-select-item-option-disabled');
-    expect(option).toHaveTextContent('OCB CLI');
+    fireEvent.click(await screen.findByText('Codex CLI'));
+
+    await waitFor(() => expect(lineBelowDescription()).toBeNull());
+    expect(served.harness).toBe('codex_cli');
+    expect(selectedLabel(container)).toBe('Codex CLI');
   });
 
   it.each([
