@@ -81,7 +81,6 @@ const RowDescription = styled.p`
 type SettingsRowProps = {
   title: string;
   description: string;
-  /** A second line under the description. */
   note?: string;
   control: ReactNode;
   children?: ReactNode;

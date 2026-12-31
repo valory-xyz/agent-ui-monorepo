@@ -66,12 +66,25 @@ describe('CodingTool', () => {
   });
 
   it('shows a coding tool this build does not know as Connect names it', () => {
+    const { container } = renderComponent({ ...settings, harness: 'future_tool' });
+
+    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent('future_tool');
+  });
+
+  it('shows the reason for a selected tool this build does not know', () => {
     const { container } = renderComponent({
       ...settings,
       harness: 'future_tool',
+      harnesses: [
+        ...harnesses,
+        { id: 'future_tool', available: false, unavailable_reason: 'bubblewrap_missing' },
+      ],
     });
 
-    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent('future_tool');
+    expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('future_tool');
+    expect(screen.getByText('Where Connect sessions open.').nextSibling).toHaveTextContent(
+      'Install bubblewrap to use on Linux',
+    );
   });
 
   it('offers the harnesses the server lists, in its order', async () => {
@@ -153,13 +166,8 @@ describe('CodingTool', () => {
   ])(
     'names a selected OCB CLI in the control and its reason below when %s',
     (unavailable_reason, text) => {
-      const ocb = {
-        id: 'ocb_cli',
-        available: false,
-        unavailable_reason,
-      } as HarnessOption;
       const { container } = renderComponent({
-        ...withOcb(ocb),
+        ...withOcb({ id: 'ocb_cli', available: false, unavailable_reason }),
         harness: 'ocb_cli',
       });
 
@@ -206,7 +214,8 @@ describe('CodingTool', () => {
         <Loaded />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText('Install bubblewrap to use on Linux')).toBeInTheDocument();
+    const description = await screen.findByText('Where Connect sessions open.');
+    expect(description.nextSibling).toHaveTextContent('Install bubblewrap to use on Linux');
 
     openDropdown(container);
     fireEvent.click(await screen.findByText('Codex CLI'));
