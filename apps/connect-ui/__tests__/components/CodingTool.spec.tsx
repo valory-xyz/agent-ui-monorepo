@@ -36,6 +36,8 @@ const optionLabels = () =>
     (option) => option.textContent,
   );
 
+const lineBelowDescription = () => screen.getByText('Where Connect sessions open.').nextSibling;
+
 const renderComponent = (props: ConnectSettings = settings) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -82,9 +84,7 @@ describe('CodingTool', () => {
     });
 
     expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('future_tool');
-    expect(screen.getByText('Where Connect sessions open.').nextSibling).toHaveTextContent(
-      'Install bubblewrap to use on Linux',
-    );
+    expect(lineBelowDescription()).toHaveTextContent('Install bubblewrap to use on Linux');
   });
 
   it('offers the harnesses the server lists, in its order', async () => {
@@ -172,7 +172,7 @@ describe('CodingTool', () => {
       });
 
       expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('OCB CLI');
-      expect(screen.getByText('Where Connect sessions open.').nextSibling).toHaveTextContent(text);
+      expect(lineBelowDescription()).toHaveTextContent(text);
     },
   );
 
@@ -185,7 +185,7 @@ describe('CodingTool', () => {
       }),
     );
 
-    expect(screen.getByText('Where Connect sessions open.').nextSibling).toBeNull();
+    expect(lineBelowDescription()).toBeNull();
   });
 
   it('saves another tool and drops the reason when the selected one is unavailable', async () => {
@@ -214,15 +214,13 @@ describe('CodingTool', () => {
         <Loaded />
       </QueryClientProvider>,
     );
-    const description = await screen.findByText('Where Connect sessions open.');
-    expect(description.nextSibling).toHaveTextContent('Install bubblewrap to use on Linux');
+    await screen.findByText('Where Connect sessions open.');
+    expect(lineBelowDescription()).toHaveTextContent('Install bubblewrap to use on Linux');
 
     openDropdown(container);
     fireEvent.click(await screen.findByText('Codex CLI'));
 
-    await waitFor(() =>
-      expect(screen.getByText('Where Connect sessions open.').nextSibling).toBeNull(),
-    );
+    await waitFor(() => expect(lineBelowDescription()).toBeNull());
     expect(served.harness).toBe('codex_cli');
     expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('Codex CLI');
   });
