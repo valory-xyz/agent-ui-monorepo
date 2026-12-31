@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { CodingTool } from '../../src/components/CodingTool/CodingTool';
 import { useSettings } from '../../src/hooks/useSettings';
+import { MOCK_OCB_OPTIONS } from '../../src/mocks/mockSettings';
 import { ConnectSettings, HarnessOption } from '../../src/types';
 
 const harnesses: HarnessOption[] = [
@@ -180,24 +181,14 @@ describe('CodingTool', () => {
   );
 
   it('shows no reason below the description when the selected tool is available', () => {
-    renderComponent(
-      withOcb({
-        id: 'ocb_cli',
-        available: false,
-        unavailable_reason: 'bubblewrap_missing',
-      }),
-    );
+    renderComponent(withOcb(MOCK_OCB_OPTIONS.bubblewrap_missing));
 
     expect(lineBelowDescription()).toBeNull();
   });
 
   it('saves another tool and drops the reason when the selected one is unavailable', async () => {
     let served: ConnectSettings = {
-      ...withOcb({
-        id: 'ocb_cli',
-        available: false,
-        unavailable_reason: 'bubblewrap_missing',
-      }),
+      ...withOcb(MOCK_OCB_OPTIONS.bubblewrap_missing),
       harness: 'ocb_cli',
     };
     (global.fetch as jest.Mock).mockImplementation((_url: string, init?: RequestInit) => {

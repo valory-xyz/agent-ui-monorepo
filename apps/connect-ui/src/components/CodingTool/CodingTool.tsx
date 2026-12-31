@@ -100,7 +100,7 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
           variant="filled"
           value={settings.harness}
           options={options}
-          labelRender={({ label, value }) => harnessLabel(String(value)) ?? label}
+          labelRender={() => harnessLabel(settings.harness) ?? settings.harness}
           loading={isPending}
           onChange={(value) => isKnownHarness(value) && mutate({ harness: value })}
           popupMatchSelectWidth={false}
