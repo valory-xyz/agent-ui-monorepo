@@ -36,6 +36,9 @@ const optionLabels = () =>
     (option) => option.textContent,
   );
 
+const selectedLabel = (container: HTMLElement) =>
+  container.querySelector('.ant-select-selection-item')?.textContent;
+
 const lineBelowDescription = () => screen.getByText('Where Connect sessions open.').nextSibling;
 
 const renderComponent = (props: ConnectSettings = settings) => {
@@ -70,7 +73,7 @@ describe('CodingTool', () => {
   it('shows a coding tool this build does not know as Connect names it', () => {
     const { container } = renderComponent({ ...settings, harness: 'future_tool' });
 
-    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent('future_tool');
+    expect(selectedLabel(container)).toBe('future_tool');
   });
 
   it('shows the reason for a selected tool this build does not know', () => {
@@ -83,7 +86,7 @@ describe('CodingTool', () => {
       ],
     });
 
-    expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('future_tool');
+    expect(selectedLabel(container)).toBe('future_tool');
     expect(lineBelowDescription()).toHaveTextContent('Install bubblewrap to use on Linux');
   });
 
@@ -171,7 +174,7 @@ describe('CodingTool', () => {
         harness: 'ocb_cli',
       });
 
-      expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('OCB CLI');
+      expect(selectedLabel(container)).toBe('OCB CLI');
       expect(lineBelowDescription()).toHaveTextContent(text);
     },
   );
@@ -222,7 +225,7 @@ describe('CodingTool', () => {
 
     await waitFor(() => expect(lineBelowDescription()).toBeNull());
     expect(served.harness).toBe('codex_cli');
-    expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('Codex CLI');
+    expect(selectedLabel(container)).toBe('Codex CLI');
   });
 
   it.each([
