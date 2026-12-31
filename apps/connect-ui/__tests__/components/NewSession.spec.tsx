@@ -30,13 +30,9 @@ describe('NewSession', () => {
     expect(screen.getByText('Session')).toBeInTheDocument();
     expect(screen.getByText('New session')).toBeInTheDocument();
     expect(
-      screen.getByText(
-        'Open Claude Desktop with your Connect agent ready to work.',
-      ),
+      screen.getByText('Open Claude Desktop with your Connect agent ready to work.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /New Connect Session/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /New Connect Session/ })).toBeInTheDocument();
   });
 
   it('names the selected coding tool', () => {
@@ -53,9 +49,7 @@ describe('NewSession', () => {
       renderComponent(harness);
 
       expect(
-        screen.getByText(
-          'Open your coding tool with your Connect agent ready to work.',
-        ),
+        screen.getByText('Open your coding tool with your Connect agent ready to work.'),
       ).toBeInTheDocument();
     },
   );
@@ -64,15 +58,12 @@ describe('NewSession', () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: true,
       status: 200,
-      json: () =>
-        Promise.resolve({ launched: true, harness: 'claude_code_desktop' }),
+      json: () => Promise.resolve({ launched: true, harness: 'claude_code_desktop' }),
     });
 
     renderComponent();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /New Connect Session/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /New Connect Session/ }));
 
     await waitFor(() =>
       expect(global.fetch).toHaveBeenCalledWith(
@@ -97,14 +88,10 @@ describe('NewSession', () => {
 
     const { container } = renderComponent();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /New Connect Session/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /New Connect Session/ }));
 
     await waitFor(() =>
-      expect(
-        screen.getByText('Claude Desktop did not handle the deep link.'),
-      ).toBeInTheDocument(),
+      expect(screen.getByText('Claude Desktop did not handle the deep link.')).toBeInTheDocument(),
     );
 
     const closeButton = container.querySelector('.ant-alert-close-icon');
@@ -138,9 +125,7 @@ describe('NewSession', () => {
     });
 
     renderComponent('ocb_cli');
-    fireEvent.click(
-      screen.getByRole('button', { name: /New Connect Session/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /New Connect Session/ }));
 
     expect(await screen.findByText(error)).toBeInTheDocument();
   });
@@ -154,15 +139,11 @@ describe('NewSession', () => {
 
     renderComponent();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /New Connect Session/ }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: /New Connect Session/ }));
 
     await waitFor(() =>
       expect(
-        screen.getByText(
-          'The agent is still starting up. Please try again shortly.',
-        ),
+        screen.getByText('The agent is still starting up. Please try again shortly.'),
       ).toBeInTheDocument(),
     );
   });

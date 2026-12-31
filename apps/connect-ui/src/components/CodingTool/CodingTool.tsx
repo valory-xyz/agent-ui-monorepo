@@ -4,12 +4,7 @@ import styled from 'styled-components';
 import { harnessLabel, isKnownHarness } from '../../constants/harnesses';
 import { COLOR } from '../../constants/theme';
 import { useUpdateSettings } from '../../hooks/useUpdateSettings';
-import {
-  ConnectSettings,
-  Harness,
-  HarnessOption,
-  HarnessUnavailableReason,
-} from '../../types';
+import { ConnectSettings, Harness, HarnessOption, HarnessUnavailableReason } from '../../types';
 import { SettingsRow } from '../../ui/SettingsGroup';
 import { hasKey } from '../../utils/hasKey';
 
@@ -33,9 +28,7 @@ const LEGACY_HARNESSES: { id: Harness; available: true }[] = [
 ];
 
 const unavailableText = (reason: string) =>
-  hasKey(UNAVAILABLE_TEXT, reason)
-    ? UNAVAILABLE_TEXT[reason]
-    : UNAVAILABLE_FALLBACK;
+  hasKey(UNAVAILABLE_TEXT, reason) ? UNAVAILABLE_TEXT[reason] : UNAVAILABLE_FALLBACK;
 
 const reasonFor = (option: HarnessOption) =>
   option.available ? undefined : unavailableText(option.unavailable_reason);
@@ -95,9 +88,7 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
   const options = (settings.harnesses ?? LEGACY_HARNESSES)
     .filter(({ id }) => isKnownHarness(id))
     .map(toOption);
-  const selected = settings.harnesses?.find(
-    ({ id }) => id === settings.harness,
-  );
+  const selected = settings.harnesses?.find(({ id }) => id === settings.harness);
 
   return (
     <SettingsRow
@@ -109,13 +100,9 @@ export const CodingTool = ({ settings }: CodingToolProps) => {
           variant="filled"
           value={settings.harness}
           options={options}
-          labelRender={({ label, value }) =>
-            harnessLabel(String(value)) ?? label
-          }
+          labelRender={({ label, value }) => harnessLabel(String(value)) ?? label}
           loading={isPending}
-          onChange={(value) =>
-            isKnownHarness(value) && mutate({ harness: value })
-          }
+          onChange={(value) => isKnownHarness(value) && mutate({ harness: value })}
           popupMatchSelectWidth={false}
           popupClassName="connect-harness-popup"
         />

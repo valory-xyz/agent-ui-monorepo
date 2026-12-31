@@ -1,11 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { CodingTool } from '../../src/components/CodingTool/CodingTool';
 import { useSettings } from '../../src/hooks/useSettings';
@@ -67,9 +61,7 @@ describe('CodingTool', () => {
     renderComponent();
 
     expect(screen.getByText('Coding tool')).toBeInTheDocument();
-    expect(
-      screen.getByText('Where Connect sessions open.'),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Where Connect sessions open.')).toBeInTheDocument();
     expect(screen.getByText('Claude Desktop')).toBeInTheDocument();
   });
 
@@ -79,9 +71,7 @@ describe('CodingTool', () => {
       harness: 'future_tool',
     });
 
-    expect(
-      container.querySelector('.ant-select-selection-item'),
-    ).toHaveTextContent('future_tool');
+    expect(container.querySelector('.ant-select-selection-item')).toHaveTextContent('future_tool');
   });
 
   it('offers the harnesses the server lists, in its order', async () => {
@@ -114,9 +104,7 @@ describe('CodingTool', () => {
       'Codex Desktop',
       'Codex CLI',
     ]);
-    expect(
-      document.querySelector('.ant-select-item-option-disabled'),
-    ).toBeNull();
+    expect(document.querySelector('.ant-select-item-option-disabled')).toBeNull();
   });
 
   it.each(['cursor_cli', 'constructor'])(
@@ -175,12 +163,8 @@ describe('CodingTool', () => {
         harness: 'ocb_cli',
       });
 
-      expect(
-        container.querySelector('.ant-select-selection-item')?.textContent,
-      ).toBe('OCB CLI');
-      expect(
-        screen.getByText('Where Connect sessions open.').nextSibling,
-      ).toHaveTextContent(text);
+      expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('OCB CLI');
+      expect(screen.getByText('Where Connect sessions open.').nextSibling).toHaveTextContent(text);
     },
   );
 
@@ -193,9 +177,7 @@ describe('CodingTool', () => {
       }),
     );
 
-    expect(
-      screen.getByText('Where Connect sessions open.').nextSibling,
-    ).toBeNull();
+    expect(screen.getByText('Where Connect sessions open.').nextSibling).toBeNull();
   });
 
   it('saves another tool and drops the reason when the selected one is unavailable', async () => {
@@ -207,17 +189,14 @@ describe('CodingTool', () => {
       }),
       harness: 'ocb_cli',
     };
-    (global.fetch as jest.Mock).mockImplementation(
-      (_url: string, init?: RequestInit) => {
-        if (init?.method === 'PATCH')
-          served = { ...served, ...JSON.parse(String(init.body)) };
-        return Promise.resolve({
-          ok: true,
-          status: 200,
-          json: () => Promise.resolve(served),
-        });
-      },
-    );
+    (global.fetch as jest.Mock).mockImplementation((_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH') served = { ...served, ...JSON.parse(String(init.body)) };
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve(served),
+      });
+    });
     const Loaded = () => {
       const { data } = useSettings();
       return data ? <CodingTool settings={data} /> : null;
@@ -227,22 +206,16 @@ describe('CodingTool', () => {
         <Loaded />
       </QueryClientProvider>,
     );
-    expect(
-      await screen.findByText('Install bubblewrap to use on Linux'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Install bubblewrap to use on Linux')).toBeInTheDocument();
 
     openDropdown(container);
     fireEvent.click(await screen.findByText('Codex CLI'));
 
     await waitFor(() =>
-      expect(
-        screen.getByText('Where Connect sessions open.').nextSibling,
-      ).toBeNull(),
+      expect(screen.getByText('Where Connect sessions open.').nextSibling).toBeNull(),
     );
     expect(served.harness).toBe('codex_cli');
-    expect(
-      container.querySelector('.ant-select-selection-item')?.textContent,
-    ).toBe('Codex CLI');
+    expect(container.querySelector('.ant-select-selection-item')?.textContent).toBe('Codex CLI');
   });
 
   it.each([
@@ -256,9 +229,7 @@ describe('CodingTool', () => {
       { id: 'ocb_cli', available: false, unavailable_reason: 'constructor' },
     ],
   ])('still explains a disabled option with %s', async (_case, option) => {
-    const { container } = renderComponent(
-      withOcb(option as unknown as HarnessOption),
-    );
+    const { container } = renderComponent(withOcb(option as unknown as HarnessOption));
     openDropdown(container);
 
     const reason = await screen.findByText('Not available here yet');
@@ -302,13 +273,9 @@ describe('CodingTool', () => {
     fireEvent.click(await screen.findByText('OCB CLI'));
 
     // the selection staying put is the hook's job (useUpdateSettings.spec)
-    const alert = await screen.findByText(
-      'harness ocb_cli is unavailable: model_unavailable',
-    );
+    const alert = await screen.findByText('harness ocb_cli is unavailable: model_unavailable');
 
-    const close = alert
-      .closest('.ant-alert')
-      ?.querySelector('.ant-alert-close-icon');
+    const close = alert.closest('.ant-alert')?.querySelector('.ant-alert-close-icon');
     if (!close) throw new Error('Expected a closable alert');
     fireEvent.click(close);
     await waitFor(() =>
